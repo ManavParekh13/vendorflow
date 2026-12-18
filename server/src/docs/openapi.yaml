@@ -1,0 +1,928 @@
+openapi: 3.1.0
+info:
+  title: VendorFlow API
+  version: 1.0.0
+  description: |
+    Vendor, procurement and inventory management API.
+
+    - Base path `/api/v1`. All bodies and responses are JSON.
+    - Success envelope `{ success: true, data, message }`; error envelope
+      `{ success: false, error: { code, message } }` (codes in SPECIFICATION.md §8).
+    - Money is integer **paise** (1 rupee = 100 paise); tax rates are basis points (1800 = 18%).
+    - Request bodies and queries are strict: unknown fields give 400 `VALIDATION_ERROR`.
+    - Lists take `page` (1-10,000, default 1) and `limit` (1-100, default 20) and return
+      `{ items, page, limit, total }`.
+    - Every route except health, ready, register and login needs `Authorization: Bearer <JWT>`
+      (HS256, 2 h). Role rules: SPECIFICATION.md §5 and BUSINESS_RULES.md §4.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+  - name: Auth
+  - name: Users
+  - name: Vendors
+  - name: Products
+  - name: Purchase orders
+  - name: Dashboard
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Liveness; always 200 while the process runs
+      security: []
+      responses:
+        '200':
+          description: Process is up
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          status: { type: string, enum: [ok, degraded] }
+                          db: { type: string, enum: [up, down] }
+                          registrationEnabled: { type: boolean }
+  /ready:
+    get:
+      tags: [System]
+      operationId: getReady
+      summary: Readiness; 200 only when a database ping succeeds
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Self-registration (off unless REGISTRATION_ENABLED=true); creates a PENDING officer
+      description: The same 202 is returned whether or not the email exists.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, password]
+              properties:
+                name: { $ref: '#/components/schemas/Text' }
+                email: { $ref: '#/components/schemas/Email' }
+                password: { $ref: '#/components/schemas/Password' }
+      responses:
+        '202': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in and receive a JWT
+      description: |
+        Unknown email and wrong password give the same 401 `INVALID_CREDENTIALS`. Account status
+        (`ACCOUNT_PENDING`, `ACCOUNT_DEACTIVATED`, both 403) is revealed only after the password verifies.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { $ref: '#/components/schemas/Email' }
+                password: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          token: { type: string }
+                          user: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      summary: The signed-in user
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Acknowledge sign-out (the client discards the token; JWTs are not revoked)
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List users (ADMIN)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - {
+            name: status,
+            in: query,
+            schema: { type: string, enum: [PENDING, ACTIVE, DEACTIVATED] },
+          }
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: Create an ACTIVE user (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, password, role]
+              properties:
+                name: { $ref: '#/components/schemas/Text' }
+                email: { $ref: '#/components/schemas/Email' }
+                password: { $ref: '#/components/schemas/Password' }
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /users/{id}/role:
+    patch:
+      tags: [Users]
+      operationId: changeUserRole
+      summary: Change a user's role (ADMIN; not self, not demo accounts; one active admin must remain)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      operationId: changeUserStatus
+      summary: Activate or deactivate a user (ADMIN; same guards as role changes)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACTIVE, DEACTIVATED] }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /vendors:
+    get:
+      tags: [Vendors]
+      operationId: listVendors
+      summary: List vendors (any role)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - { name: status, in: query, schema: { type: string, enum: [ACTIVE, ARCHIVED] } }
+        - { name: category, in: query, schema: { type: string } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [name, -name, createdAt, -createdAt], default: -createdAt }
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Vendors]
+      operationId: createVendor
+      summary: Create a vendor (ADMIN, PROCUREMENT_OFFICER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VendorCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /vendors/{id}:
+    get:
+      tags: [Vendors]
+      operationId: getVendor
+      summary: Vendor detail (any role)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Vendors]
+      operationId: updateVendor
+      summary: Update vendor details (ADMIN, PROCUREMENT_OFFICER); vendorCode and status are fixed
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VendorUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /vendors/{id}/archive:
+    patch:
+      tags: [Vendors]
+      operationId: archiveVendor
+      summary: Archive a vendor (ADMIN, PROCUREMENT_OFFICER); its products become not orderable
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /vendors/{id}/restore:
+    patch:
+      tags: [Vendors]
+      operationId: restoreVendor
+      summary: Restore an archived vendor (ADMIN, PROCUREMENT_OFFICER)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /products/low-stock:
+    get:
+      tags: [Products]
+      operationId: listLowStockProducts
+      summary: Orderable products with stockQuantity at or below reorderLevel (any role)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '401': { $ref: '#/components/responses/Error' }
+  /products:
+    get:
+      tags: [Products]
+      operationId: listProducts
+      summary: List products with vendor, `orderable` and `lowStock` flags (any role)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Q'
+        - { name: vendorId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: isActive, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: orderable, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, -name, sku, -sku, stockQuantity, -stockQuantity, createdAt, -createdAt]
+            default: -createdAt
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: Create a product under an ACTIVE vendor (ADMIN, PROCUREMENT_OFFICER)
+      description: '`stockQuantity` is accepted only here; afterwards only receiving changes it.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /products/{id}:
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: Product detail (any role)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Products]
+      operationId: updateProduct
+      summary: Update a product (ADMIN, PROCUREMENT_OFFICER); sku, vendorId and stockQuantity give 400
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /products/{id}/archive:
+    patch:
+      tags: [Products]
+      operationId: archiveProduct
+      summary: Archive a product (ADMIN, PROCUREMENT_OFFICER); existing POs keep their snapshot
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /products/{id}/restore:
+    patch:
+      tags: [Products]
+      operationId: restoreProduct
+      summary: Restore a product (ADMIN, PROCUREMENT_OFFICER); 422 VENDOR_ARCHIVED if its vendor is archived
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /purchase-orders:
+    get:
+      tags: [Purchase orders]
+      operationId: listPurchaseOrders
+      summary: List purchase orders (any role)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - {
+            name: q,
+            in: query,
+            description: PO number search,
+            schema: { type: string, maxLength: 30 },
+          }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PoStatus' } }
+        - { name: vendorId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { name: createdBy, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - {
+            name: createdFrom,
+            in: query,
+            description: IST calendar date,
+            schema: { type: string, format: date },
+          }
+        - {
+            name: createdTo,
+            in: query,
+            description: IST calendar date,
+            schema: { type: string, format: date },
+          }
+        - name: sort
+          in: query
+          schema:
+            {
+              type: string,
+              enum: [createdAt, -createdAt, totalPaise, -totalPaise],
+              default: -createdAt,
+            }
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Purchase orders]
+      operationId: createPurchaseOrder
+      summary: Create a DRAFT (ADMIN, PROCUREMENT_OFFICER); prices and totals come from the server
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [vendorId, items]
+              properties:
+                vendorId: { $ref: '#/components/schemas/ObjectId' }
+                items: { $ref: '#/components/schemas/PoItemsInput' }
+                expectedDeliveryDate:
+                  { type: string, format: date, description: 'today (IST) or later' }
+                notes: { type: string, maxLength: 1000 }
+      responses:
+        '201': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /purchase-orders/{id}:
+    get:
+      tags: [Purchase orders]
+      operationId: getPurchaseOrder
+      summary: PO detail with lines, receipts and who did what (any role)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [Purchase orders]
+      operationId: updatePurchaseOrder
+      summary: Edit a DRAFT (creator or ADMIN); requires the current `version`
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 0 }
+                items: { $ref: '#/components/schemas/PoItemsInput' }
+                expectedDeliveryDate: { type: [string, 'null'], format: date }
+                notes: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /purchase-orders/{id}/submit:
+    post:
+      tags: [Purchase orders]
+      operationId: submitPurchaseOrder
+      summary: DRAFT -> PENDING_APPROVAL (creator or ADMIN; rechecks vendor and products)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      # Shared by submit, cancel, approve, reject and order.
+      responses: &transitionResponses
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /purchase-orders/{id}/cancel:
+    post:
+      tags: [Purchase orders]
+      operationId: cancelPurchaseOrder
+      summary: DRAFT -> CANCELLED (creator or ADMIN)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: *transitionResponses
+  /purchase-orders/{id}/approve:
+    post:
+      tags: [Purchase orders]
+      operationId: approvePurchaseOrder
+      summary: PENDING_APPROVAL -> APPROVED
+      description: |
+        Never by the creator (403 `SELF_APPROVAL`). A procurement officer may decide only totals below
+        5,000,000 paise (403 `APPROVAL_LIMIT_EXCEEDED`); an approver or admin may decide any total.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: *transitionResponses
+  /purchase-orders/{id}/reject:
+    post:
+      tags: [Purchase orders]
+      operationId: rejectPurchaseOrder
+      summary: PENDING_APPROVAL -> REJECTED, with a reason (same policy as approve)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses: *transitionResponses
+  /purchase-orders/{id}/order:
+    post:
+      tags: [Purchase orders]
+      operationId: orderPurchaseOrder
+      summary: APPROVED -> ORDERED (ADMIN, PROCUREMENT_OFFICER; vendor and products must still be active)
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: *transitionResponses
+  /purchase-orders/{id}/receive:
+    post:
+      tags: [Purchase orders]
+      operationId: receivePurchaseOrder
+      summary: Record received goods (ADMIN, PROCUREMENT_OFFICER); idempotent per key
+      description: |
+        Allowed from ORDERED or PARTIALLY_RECEIVED. Stock, the PO and the audit entry commit in one
+        transaction. Repeating the same key with the same lines replays the stored receipt
+        (`replayed: true`); the same key with different lines is 409 `IDEMPOTENCY_KEY_REUSED`.
+        Receiving more than remains is 422 `OVER_RECEIPT` and changes nothing.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotencyKey, lines]
+              properties:
+                idempotencyKey: { type: string, format: uuid }
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [productId, quantity]
+                    properties:
+                      productId: { $ref: '#/components/schemas/ObjectId' }
+                      quantity: { $ref: '#/components/schemas/Quantity' }
+      responses:
+        '200':
+          description: Receipt recorded or replayed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          replayed: { type: boolean }
+                          receipt: { type: object }
+                          purchaseOrder: { $ref: '#/components/schemas/PurchaseOrder' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardSummary
+      summary: KPIs, status breakdown, recent POs and activity (any role; SPECIFICATION.md §9a)
+      description: |
+        `committedValuePaise` and `receivedValuePaise` are procurement commitments and goods received
+        (tax-inclusive), not payments. For non-admins, user emails are removed from activity metadata.
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          activeVendors: { type: integer }
+                          orderableProducts: { type: integer }
+                          lowStockCount: { type: integer }
+                          pendingApprovals: { type: integer }
+                          committedValuePaise: { type: integer }
+                          receivedValuePaise: { type: integer }
+                          statusBreakdown:
+                            type: object
+                            additionalProperties: { type: integer }
+                          recentPurchaseOrders: { type: array, items: { type: object } }
+                          recentActivity:
+                            { type: array, items: { $ref: '#/components/schemas/ActivityLog' } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /dashboard/procurement-trends:
+    get:
+      tags: [Dashboard]
+      operationId: getProcurementTrends
+      summary: Committed value and PO count per IST month of approval, last 6 months (any role)
+      responses:
+        '200':
+          description: Six months, oldest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Success'
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            month: { type: string, example: '2026-12' }
+                            committedValuePaise: { type: integer }
+                            poCount: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+  /activity-logs:
+    get:
+      tags: [Dashboard]
+      operationId: listActivityLogs
+      summary: Read-only audit log, newest first (any role)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - {
+            name: entityType,
+            in: query,
+            schema: { type: string, enum: [User, Vendor, Product, PurchaseOrder] },
+          }
+        - { name: entityId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { name: actorId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - {
+            name: action,
+            in: query,
+            schema: { type: string, pattern: '^[A-Z_]{1,50}$', example: PO_APPROVED },
+          }
+      responses:
+        '200': { $ref: '#/components/responses/Page' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Q:
+      name: q
+      in: query
+      description: Case-insensitive literal search
+      schema: { type: string, minLength: 1, maxLength: 100 }
+
+  responses:
+    Ok:
+      description: Success
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Success' }
+    Page:
+      description: One page of results
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Success'
+              - properties:
+                  data: { $ref: '#/components/schemas/PageData' }
+    Error:
+      description: Error envelope (see SPECIFICATION.md §8 for codes per status)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    ObjectId: { type: string, pattern: '^[a-f0-9]{24}$' }
+    Text: { type: string, minLength: 1, maxLength: 120 }
+    Email: { type: string, format: email, maxLength: 254 }
+    Password: { type: string, minLength: 12, description: 'At most 72 UTF-8 bytes' }
+    Code: { type: string, pattern: '^[A-Za-z0-9-]{2,30}$', description: Stored uppercase }
+    Quantity: { type: integer, minimum: 1, maximum: 1000000 }
+    Role: { type: string, enum: [ADMIN, PROCUREMENT_OFFICER, APPROVER] }
+    PoStatus:
+      type: string
+      enum:
+        [
+          DRAFT,
+          PENDING_APPROVAL,
+          APPROVED,
+          REJECTED,
+          ORDERED,
+          PARTIALLY_RECEIVED,
+          RECEIVED,
+          CANCELLED,
+        ]
+    Success:
+      type: object
+      required: [success]
+      properties:
+        success: { const: true }
+        data: {}
+        message: { type: string }
+    Error:
+      type: object
+      required: [success, error]
+      properties:
+        success: { const: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+    PageData:
+      type: object
+      properties:
+        items: { type: array, items: {} }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    User:
+      type: object
+      description: Never includes the password hash
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        name: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [PENDING, ACTIVE, DEACTIVATED] }
+        isDemoAccount: { type: boolean }
+    Address:
+      type: object
+      additionalProperties: false
+      required: [line1, city, state, postalCode, country]
+      properties:
+        line1: { $ref: '#/components/schemas/Text' }
+        line2: { $ref: '#/components/schemas/Text' }
+        city: { $ref: '#/components/schemas/Text' }
+        state: { $ref: '#/components/schemas/Text' }
+        postalCode: { $ref: '#/components/schemas/Text' }
+        country: { $ref: '#/components/schemas/Text' }
+    VendorUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Text' }
+        companyName: { $ref: '#/components/schemas/Text' }
+        email: { $ref: '#/components/schemas/Email' }
+        phone: { type: string, minLength: 1, maxLength: 30 }
+        category: { $ref: '#/components/schemas/Text' }
+        address: { $ref: '#/components/schemas/Address' }
+    VendorCreate:
+      allOf:
+        - $ref: '#/components/schemas/VendorUpdate'
+        - type: object
+          required: [vendorCode, name, companyName, email, phone, address]
+          properties:
+            vendorCode: { $ref: '#/components/schemas/Code' }
+    ProductUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { $ref: '#/components/schemas/Text' }
+        description: { type: string, maxLength: 1000 }
+        category: { $ref: '#/components/schemas/Text' }
+        unit: { $ref: '#/components/schemas/Text' }
+        unitPricePaise: { type: integer, minimum: 0, maximum: 1000000000 }
+        taxRateBps: { type: integer, minimum: 0, maximum: 10000 }
+        reorderLevel: { type: integer, minimum: 0, maximum: 1000000000 }
+    ProductCreate:
+      allOf:
+        - $ref: '#/components/schemas/ProductUpdate'
+        - type: object
+          required: [sku, vendorId, name, category, unit, unitPricePaise, taxRateBps]
+          properties:
+            sku: { $ref: '#/components/schemas/Code' }
+            vendorId: { $ref: '#/components/schemas/ObjectId' }
+            stockQuantity: { type: integer, minimum: 0, maximum: 1000000000, default: 0 }
+    PoItemsInput:
+      type: array
+      minItems: 1
+      maxItems: 100
+      description: Unique productIds; prices, taxes and totals are not accepted
+      items:
+        type: object
+        additionalProperties: false
+        required: [productId, orderedQuantity]
+        properties:
+          productId: { $ref: '#/components/schemas/ObjectId' }
+          orderedQuantity: { $ref: '#/components/schemas/Quantity' }
+    PurchaseOrder:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        poNumber: { type: string, example: PO-2026-000001 }
+        status: { $ref: '#/components/schemas/PoStatus' }
+        version: { type: integer }
+        vendorId: { type: object, description: 'Populated: vendorCode, name, status' }
+        items:
+          type: array
+          items:
+            type: object
+            description: Snapshot taken when the draft was saved
+            properties:
+              productId: { $ref: '#/components/schemas/ObjectId' }
+              productName: { type: string }
+              sku: { type: string }
+              unit: { type: string }
+              orderedQuantity: { type: integer }
+              receivedQuantity: { type: integer }
+              unitPricePaise: { type: integer }
+              taxRateBps: { type: integer }
+              lineSubtotalPaise: { type: integer }
+              lineTaxPaise: { type: integer }
+              lineTotalPaise: { type: integer }
+        subtotalPaise: { type: integer }
+        taxPaise: { type: integer }
+        totalPaise: { type: integer }
+        expectedDeliveryDate: { type: [string, 'null'], format: date-time }
+        notes: { type: [string, 'null'] }
+        receipts: { type: array, items: { type: object } }
+    ActivityLog:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        actorId:
+          type: object
+          description: Name and role only
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            name: { type: string }
+            role: { $ref: '#/components/schemas/Role' }
+        action: { type: string, example: PO_APPROVED }
+        entityType: { type: string, enum: [User, Vendor, Product, PurchaseOrder] }
+        entityId: { $ref: '#/components/schemas/ObjectId' }
+        metadata: { type: object }
+        createdAt: { type: string, format: date-time }
