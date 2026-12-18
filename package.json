@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "npm test -w server",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "seed": "npm run seed -w server --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

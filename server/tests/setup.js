@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { beforeAll, afterEach, afterAll, inject } from 'vitest';
+import '../src/models/index.js';
 
 beforeAll(async () => {
   await mongoose.connect(inject('mongoUri'), { dbName: 'vendorflow_test' });

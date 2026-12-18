@@ -122,7 +122,10 @@ string). Inside `runInTransaction`:
    `receivedQuantity + qty <= orderedQuantity` (otherwise 422 `OVER_RECEIPT`).
 4. `findOneAndUpdate({_id, status: <loaded>, 'receipts.idempotencyKey': {$ne: key}}, …)`
    increments each line's `receivedQuantity`, pushes the receipt and sets the derived status.
-5. `$inc stockQuantity` on each product, with the session.
+5. `$inc stockQuantity` on each product, with the session. The update filter includes
+   `stockQuantity: {$lte: Number.MAX_SAFE_INTEGER - qty}`. If it matches nothing, the receipt
+   fails with 422 `AMOUNT_OUT_OF_RANGE` and the whole transaction rolls back, so stock always
+   stays a safe integer.
 6. Insert the ActivityLog, with the session.
 
 Any failure rolls everything back. Concurrent receipts on one PO write the same document. The
