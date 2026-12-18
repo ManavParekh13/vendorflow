@@ -11,8 +11,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 3      | Auth and RBAC                  | Merged      | 64/64   | #3                   | pass | `faf3154` |
 | 4      | Vendors and products           | Merged      | 78/78   | #4                   | pass | `507e30b` |
 | 5      | PO engine                      | Merged      | 98/98   | #5                   | pass | `5983474` |
-| 6      | Approvals, ordering, receiving | In progress | 119/119 | —                    | —    | —         |
-| 7      | Frontend foundation            | Not started |         |                      |      |           |
+| 6      | Approvals, ordering, receiving | Merged      | 119/119 | #6                   | pass | `37aab0a` |
+| 7      | Frontend foundation            | In progress | 135/135 | —                    | —    | —         |
 | 8      | Frontend workflows             | Not started |         |                      |      |           |
 | 9      | Dashboard and activity logs    | Not started |         |                      |      |           |
 | 10     | Comprehensive testing          | Not started |         |                      |      |           |
@@ -78,3 +78,19 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Finding: when two receipts race for the full remainder, the loser retries against a RECEIVED PO,
   so it gets 409 `INVALID_TRANSITION` (status check, step 2) rather than 422 `OVER_RECEIPT`.
 - Atlas dev DB now also holds `PO-2026-000002` (RECEIVED, 10 x CAB-STL-4D, stock 1 → 11).
+
+### Phase 7 · UI foundation
+
+- Client stack per SPECIFICATION.md §2: React Router 8, TanStack Query 5, Axios, React Hook Form +
+  Zod, Lucide, shadcn/ui (new-york, JS) on `radix-ui`, `cn`, `class-variance-authority`, sonner.
+- shadcn components were generated with the shadcn CLI in a scratch project and copied into
+  `client/src/components/ui`. The CLI's own `npm install` fails inside this workspace because
+  the developer's user-level `~/.npmrc` sets `allow-scripts`, which npm 11 refuses in
+  project-scoped installs. The user config was not changed; the scratch run used an empty one.
+- Theme: the brand palette is mapped onto shadcn token names in `client/src/index.css`.
+- Auth: token in localStorage (D-05), `/auth/me` on load, any 401 on an authenticated call
+  clears the token and shows "Your session ended" on the login page. Register page only when
+  `GET /health` reports `registrationEnabled`.
+- Root `npm test` now runs both workspaces (`--workspaces`), so CI runs CLI-01.
+- Bundle is 710 kB (227 kB gzip), all from the specified libraries. Route-level code splitting
+  is left for Phase 8, when the pages exist.

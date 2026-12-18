@@ -1,12 +1,63 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
-@theme {
+/* Brand palette (IMPLEMENTATION_PLAN Phase 7) mapped onto the shadcn/ui token names. */
+:root {
+  --radius: 0.5rem;
+  --background: #f5f7fa;
+  --foreground: #14243b;
+  --card: #ffffff;
+  --card-foreground: #14243b;
+  --popover: #ffffff;
+  --popover-foreground: #14243b;
+  --primary: #285cc5;
+  --primary-foreground: #ffffff;
+  --secondary: #e8edf5;
+  --secondary-foreground: #14243b;
+  --muted: #eef1f6;
+  --muted-foreground: #5b6b82;
+  --accent: #e8eefb;
+  --accent-foreground: #14243b;
+  --destructive: #dc2626;
+  --border: #dde3ec;
+  --input: #cdd5e1;
+  --ring: #285cc5;
+}
+
+@theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
   --color-navy: #14243b;
-  --color-primary: #285cc5;
-  --color-background: #f5f7fa;
   --color-success: #16836b;
   --color-warning: #d97706;
   --color-error: #dc2626;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
 }
