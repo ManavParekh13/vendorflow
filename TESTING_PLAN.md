@@ -229,6 +229,8 @@ date, and pass/fail counts copied from the output.
 | 2026-12-18 | Manual role check against Atlas `vendorflow_dev` (run by Claude Code) | admin, officer, officer2, approver each log in (200) with the expected role; `GET /users` 200 for admin, 403 for the others; wrong password 401 `INVALID_CREDENTIALS`; no token 401 | Server log contained no password or bearer token |
 | 2026-12-18 | `npm test` (Phase 4) | 9 files, 78 tests passed, 0 failed | Adds VP-01–13 and a vendor-update check. VP-10's new-PO assertion completes in Phase 5 (PO-11). Mutation check: replacing the vendor lock's conditional write with a plain read makes VP-13 fail (`['archive','commit']`) |
 | 2026-12-18 | Read-only API check against Atlas `vendorflow_dev` (Claude Code) | 8 vendors (VEN-008 archived), 24 products, 20 orderable, 7 low-stock (all on active vendors and products), approver archive 403 | No writes made |
+| 2026-12-18 | `npm test` (Phase 5) | 11 files, 98 tests passed, 0 failed | Adds PO-01–05 (unit: money, rounding, overflow, full transition table) and PO-06–17 (Phase 5 parts), plus a received-value pro-rating unit check and the IST calendar boundary. PO-10's order step, PO-17's receive step and PO-18 complete in Phase 6 |
+| 2026-12-18 | Draft created on Atlas `vendorflow_dev` through the API (Claude Code) | `PO-2026-000001`: 10 x 32,000 paise at 1200 bps stored as subtotal 320,000, tax 38,400, total 358,400 (matches hand calculation); `PO_CREATED` audit present; then cancelled | |
 
 ## 5. Manual QA checklist (browser)
 
