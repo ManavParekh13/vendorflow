@@ -42,3 +42,11 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 ### Phase 2 · Models and seed
 
 - Atlas `vendorflow_dev` seeded and verified (TESTING_PLAN.md §4).
+
+### Phase 3 · Auth and RBAC
+
+- Endpoints: `POST /auth/register|login|logout`, `GET /auth/me`, `GET|POST /users`, `PATCH /users/:id/role|status`.
+- Shared infrastructure for later phases: `middleware/validate.js` (strict Zod, results in `req.valid`),
+  `middleware/auth.js` (`authenticate`, `authorize(...roles)`), `utils/query.js` (`paginate`,
+  `searchFilter`), `services/activity.service.js` (`logActivity(session, …)`), `utils/errors.js` helpers.
+- Tests: `tests/fixtures/factories.js` (`makeApp`, `createUser`, `bearer`).
