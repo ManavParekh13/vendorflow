@@ -22,6 +22,9 @@ Health check path: `/api/v1/health` (liveness). Use `/api/v1/ready` (readiness) 
 monitoring and alerts. See "Which probe" below.
 
 **Vercel (client):** `VITE_API_URL=https://<render-service>.onrender.com` (no trailing slash).
+`client/vercel.json` serves the CSP and the SPA fallback. Its `connect-src` names
+`https://vendorflow-api.onrender.com`: if the Render service gets another name, change that host to
+the real one in the same commit as `VITE_API_URL`, or every API call is blocked by the browser.
 
 **Atlas:** a database user with access to the VendorFlow database only. Network access: Render's
 outbound IPs if the plan provides them, otherwise `0.0.0.0/0` (record this as a known limitation).
