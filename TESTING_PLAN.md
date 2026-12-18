@@ -1,7 +1,8 @@
 # VendorFlow — Testing Plan
 
 No test results are recorded here until tests are actually run. The spec's figure of 61 was
-illustrative. The approved decisions and the Code0 review (CR-27) bring the plan to **79** cases.
+illustrative. The approved decisions and the Code0 review (CR-27) brought the plan to **79** cases;
+the Phase 10 gap analysis added 9 more (REG-01–07, CLI-02–03), for **88**.
 Each one exists for a specific rule or risk; none were added to reach a number. One ID can contain
 several closely related assertions (for example, all the invalid-state requests for one action).
 
@@ -152,13 +153,29 @@ several closely related assertions (for example, all the invalid-state requests 
 | DSH-03 | I | Trends where `approvedAt` = 2026-11-30T19:00Z (1 Dec IST) | counted in December |
 | DSH-04 | I | Recent POs; empty DB | latest 5 by `createdAt`, any status; zeros and empty arrays with 200 |
 
-### Client (1)
+### Client (3)
 
 | ID | T | Scenario | Expect |
 |---|---|---|---|
 | CLI-01 | U | Rupee input to paise and back: `"12.5"`, `"0.01"`, `"1,250.00"`, `"1.005"`, `"-1"`, `"abc"` | 1250; 1; 125000; invalid; invalid; invalid; formatting round-trips. No float arithmetic |
+| CLI-02 | U | Client permission mirror: draft edit, self-approval, officer threshold at 4,999,999 / 5,000,000, order and receive by role and status | matches BUSINESS_RULES.md §4 (the UI hides what the API would refuse) |
+| CLI-03 | U | `todayIst` at 2026-11-30T19:00Z and 18:29:59Z; calendar date stored as UTC midnight | 2026-12-01 and 2026-11-30; the date never shifts |
 
-**Total: 79** = SYS 3 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 1.
+### Regression gaps (7), added in Phase 10
+
+Found by comparing every business rule and route with the existing tests.
+
+| ID | T | Scenario | Expect |
+|---|---|---|---|
+| REG-01 | I | Each of the 32 protected endpoints with no token and with a malformed token | 401 `UNAUTHENTICATED` on every one (guards a route added without `authenticate`) |
+| REG-02 | I | Approver calls each of the 11 buyer-only routes with an empty body | 403 `FORBIDDEN` on every one, so the role check runs before validation |
+| REG-03 | I | Two concurrent draft edits with the same `version` | one 200, one 409 `STALE_VERSION`; version +1 once; one `PO_UPDATED` log |
+| REG-04 | I | The same idempotency key used on two different POs | the second is a new receipt (not a replay); stock rises by both quantities |
+| REG-05 | I | PO create whose audit insert fails | 500; no PO; counter `seq` unchanged, so the next PO takes the next number |
+| REG-06 | I | Approve whose audit insert fails | 500; PO still PENDING_APPROVAL with no `approvedBy`/`approvedAt`; a retry succeeds |
+| REG-07 | I | Product renamed, unit changed and re-priced after a PO was drafted | PO line snapshot and totals unchanged |
+
+**Total: 88** = SYS 3 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 3 + REG 7.
 
 ## 3. Traceability
 
@@ -169,9 +186,9 @@ several closely related assertions (for example, all the invalid-state requests 
 | BR-01 | PO-08 |
 | BR-02 | PO-09, RCV-12 |
 | BR-03 | PO-10, VP-13 |
-| BR-04 | PO-11, PO-12, VP-10, VP-13 |
+| BR-04 | PO-11, PO-12, VP-10, VP-13, REG-07 |
 | BR-05 | PO-01, PO-06 |
-| BR-06 | PO-13, PO-14 |
+| BR-06 | PO-13, PO-14, REG-03 |
 | BR-07 | APR-05 |
 | BR-08 | APR-01, APR-02 |
 | BR-09 | APR-03 |
@@ -181,8 +198,8 @@ several closely related assertions (for example, all the invalid-state requests 
 | BR-13 | PO-04, PO-05, PO-16, PO-18, RCV-06 |
 | BR-14 | USR-01, USR-03, VP-01, VP-05, VP-11, PO-07, PO-18, APR-04, APR-06, RCV-12, RCV-11 (rollback) |
 | BR-15 | VP-05, VP-10, VP-11 |
-| BR-16 | RCV-07, RCV-08, RCV-10 |
-| BR-17 | RCV-11, SYS-02 |
+| BR-16 | RCV-07, RCV-08, RCV-10, REG-04 |
+| BR-17 | RCV-11, SYS-02, REG-05, REG-06 |
 | BR-18 | PO-07, PO-15 |
 
 ### Code0 regression areas (CR-27)
@@ -201,6 +218,7 @@ several closely related assertions (for example, all the invalid-state requests 
 | Activity-log filters | ACT-01 |
 | User pagination | USR-02 |
 | Dashboard monetary consistency | DSH-02 |
+| Authentication on every endpoint; role check before validation | REG-01, REG-02 |
 
 ### Decisions
 
@@ -210,6 +228,9 @@ D-10 VP-07, VP-09 · D-11 VP-11 · D-12 PO-13, PO-16 · D-13 PO-10, PO-11, VP-13
 D-14 PO-13, PO-15 · D-15 status asserted throughout · D-16 DSH-02 · D-17 CI install from lockfile ·
 D-20 ACT-01, ACT-02 · D-22 PO-03, PO-08, PO-09, VP-04 · D-23 PO-17. D-18, D-19 and D-21 are
 repository and infrastructure settings, checked in the Phase 1 review rather than by tests.
+
+Phase 10 check: every ID in §2 appears in a test name, and no test is skipped (`it.skip`, `.todo`,
+`.only` searched).
 
 ## 4. Commands and evidence
 
@@ -240,8 +261,13 @@ date, and pass/fail counts copied from the output.
 | 2026-12-18 | `npm test` (Phase 9, both workspaces) | server 13 files, 125 tests; client 2 files, 20 tests; 0 failed (new server file stable over 3 runs) | Adds ACT-01, ACT-02, DSH-01–04 and activity-label unit tests. Mutation checks: bucketing trends by UTC month makes DSH-03 fail; counting PENDING_APPROVAL as committed makes DSH-02 fail |
 | 2026-12-18 | Dashboard compared with Atlas `vendorflow_dev` (read-only script, Claude Code) | active vendors 13, orderable products 24, low stock 6, pending approvals 0, committed 23,366,360 paise, received 23,366,360 paise, the status counts, the 6 trend months and the 5 recent POs all equal an independent recomputation from the collections (trends grouped by MongoDB `$dateToString` in Asia/Kolkata) | Committed equals received because every committed PO in the dev DB is fully received |
 | 2026-12-18 | Headless Chrome dashboard and activity check (Claude Code) | KPIs present with no "spend"/"paid" wording; both charts render with labelled `role="img"`; hover tooltip; table view lists all 8 statuses; the activity filter "Purchase order received" shows only those rows, with actors by name and role; at 390 px the widest element ends at 390 px; a 500 from the dashboard API shows the error state and Retry recovers; an empty response shows zeros and the three empty states; no console errors | The empty and failure states were produced by intercepting the dashboard responses in the browser; the empty-database API response itself is covered by DSH-04. Screenshots reviewed by Claude Code, not committed |
+| 2026-12-18 | `npm test` (Phase 10, both workspaces), then the server suite twice more | server 14 files, 132 tests; client 3 files, 25 tests; 0 failed; the server suite passed 3 runs in a row | Adds REG-01–07, CLI-02, CLI-03. REG-03 and REG-05 failed on their first run because of test mistakes (reading `version` from the raw document, comparing the counter's `updatedAt`), fixed in the tests. Mutation checks: removing `authenticate` from the activity-log router fails REG-01; validating before the role check on `POST /products` fails REG-02 |
+| 2026-12-18 | Headless Chrome, two QA items (Claude Code) on Atlas `vendorflow_dev` | two tabs edit one draft: the second save shows "Someone else changed this draft" with Save disabled, stored notes are the first tab's; triple-clicking "Record receipt" for 2 units: one receipt, stock 15 → 17; no console errors | Synthetic POs PO-2026-000008 (draft) and PO-2026-000009 (partially received) remain in the dev DB |
 
 ## 5. Manual QA checklist (browser)
+
+The boxes are for the developer's own run in a real browser. *Automated:* notes say what Claude
+Code's headless Chrome runs (Phases 7–10, §4) already exercised; they do not tick the box.
 
 - [ ] Login as each seeded role; wrong password shows a generic error; logout returns to `/login`
 - [ ] Register link hidden when registration is disabled
@@ -251,12 +277,12 @@ date, and pass/fail counts copied from the output.
 - [ ] Archived vendor's products are shown as "not orderable" in inventory and are missing from the PO product picker
 - [ ] Product restore is refused while its vendor is archived
 - [ ] PO: create with 2 lines and a delivery date, edit draft, submit; the preview total equals the backend total
-- [ ] Two tabs edit the same draft: the second save shows a "changed elsewhere" error
+- [ ] Two tabs edit the same draft: the second save shows a "changed elsewhere" error. *Automated: Phase 10*
 - [ ] Below-threshold PO approved by officer2; above-threshold PO blocked for officers, approved by approver
 - [ ] Self-approval attempt shows an error; reject with a reason, and the reason is visible
-- [ ] Order, partial receive, full receive; `/inventory` stock values match
-- [ ] Double-click the receive submit button: stock increments once
-- [ ] Dashboard: "committed procurement value" and "received goods value" labels (no "spend" or "paid"); figures match the DB; empty and API-down states render
+- [ ] Order, partial receive, full receive; `/inventory` stock values match. *Automated: Phase 8*
+- [ ] Double-click the receive submit button: stock increments once. *Automated: Phase 10*
+- [ ] Dashboard: "committed procurement value" and "received goods value" labels (no "spend" or "paid"); figures match the DB; empty and API-down states render. *Automated: Phase 9*
 - [ ] Mobile width (375 px): sidebar collapses, tables scroll
 - [ ] Keyboard only: dialogs trap focus, Esc closes, every form is reachable
 - [ ] Browser console has no errors

@@ -14,8 +14,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 6      | Approvals, ordering, receiving | Merged      | 119/119 | #6                   | pass | `37aab0a` |
 | 7      | Frontend foundation            | Merged      | 135/135 | #7                   | pass | `5cace89` |
 | 8      | Frontend workflows             | Merged      | 137/137 | #8                   | pass | `772e318` |
-| 9      | Dashboard and activity logs    | In progress | 145/145 | —                    | —    | —         |
-| 10     | Comprehensive testing          | Not started |         |                      |      |           |
+| 9      | Dashboard and activity logs    | Merged      | 145/145 | #9                   | pass | `369959f` |
+| 10     | Comprehensive testing          | In progress | 157/157 | —                    | —    | —         |
 | 11     | Security and code quality      | Not started |         |                      |      |           |
 | 12     | CI/CD and deployment           | Not started |         |                      |      |           |
 | 13     | Documentation                  | Not started |         |                      |      |           |
@@ -132,3 +132,18 @@ from the first phase that is not **Merged**. Results are copied from actual runs
   (CRLF mismatch in the edit script), the page Retry refetched only one of the two queries, and
   a lazy page that failed to load showed the router's developer error screen. Pages now render a
   "This page could not load / Reload" state inside the shell.
+
+### Phase 10 · Comprehensive testing
+
+- Gap analysis: every test ID in TESTING_PLAN.md §2 appears in a test, no test is skipped, and each
+  business rule maps to tests (§3). Comparing the rules and the route table with the tests found
+  seven untested risks, now REG-01–07: authentication on every endpoint, role check before
+  validation, concurrent same-version edits, idempotency key scope per PO, rollback of PO
+  numbering and of approval on audit failure, and snapshot integrity after a product rename.
+- Client: CLI-02 (permission mirror, including the threshold boundary) and CLI-03 (IST "today").
+- Bug found and fixed: the PO notes and product description fields allowed 2,000 characters in
+  the client while the API allows 1,000, so a long note passed the form and then failed with a
+  generic 400. Both forms now enforce 1,000 with a field message.
+- No production code changed for the new server tests: all seven passed against the existing
+  services once two test-side mistakes were fixed (see TESTING_PLAN.md §4).
+- The manual QA checklist stays the developer's; automated coverage is noted beside items.
