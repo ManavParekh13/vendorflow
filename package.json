@@ -14,7 +14,7 @@
     "start": "npm start -w server",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "npm test -w server",
+    "test": "npm test --workspaces",
     "build": "npm run build -w client",
     "seed": "npm run seed -w server --"
   },
