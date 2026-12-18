@@ -3,23 +3,23 @@
 Persistent checkpoint for autonomous execution (directive of 2026-12-18). A new session resumes
 from the first phase that is not **Merged**. Results are copied from actual runs only.
 
-| Prompt | Phase                          | Status      | Tests | PR                   | CI   | Merge     |
-| ------ | ------------------------------ | ----------- | ----- | -------------------- | ---- | --------- |
-| 0      | Planning                       | Done        | —     | — (commit `9dee147`) | —    | on `main` |
-| 1      | Foundation + basic CI          | Merged      | 20/20 | #1                   | pass | `9a499a4` |
-| 2      | Models and seed                | In progress | 43/43 | —                    | —    | —         |
-| 3      | Auth and RBAC                  | Not started |       |                      |      |           |
-| 4      | Vendors and products           | Not started |       |                      |      |           |
-| 5      | PO engine                      | Not started |       |                      |      |           |
-| 6      | Approvals, ordering, receiving | Not started |       |                      |      |           |
-| 7      | Frontend foundation            | Not started |       |                      |      |           |
-| 8      | Frontend workflows             | Not started |       |                      |      |           |
-| 9      | Dashboard and activity logs    | Not started |       |                      |      |           |
-| 10     | Comprehensive testing          | Not started |       |                      |      |           |
-| 11     | Security and code quality      | Not started |       |                      |      |           |
-| 12     | CI/CD and deployment           | Not started |       |                      |      |           |
-| 13     | Documentation                  | Not started |       |                      |      |           |
-| 14     | Final review                   | Not started |       |                      |      |           |
+| Prompt | Phase                          | Status      | Tests   | PR                   | CI   | Merge     |
+| ------ | ------------------------------ | ----------- | ------- | -------------------- | ---- | --------- |
+| 0      | Planning                       | Done        | —       | — (commit `9dee147`) | —    | on `main` |
+| 1      | Foundation + basic CI          | Merged      | 20/20   | #1                   | pass | `9a499a4` |
+| 2      | Models and seed                | Merged      | 43/43   | #2                   | pass | `692546d` |
+| 3      | Auth and RBAC                  | Merged      | 64/64   | #3                   | pass | `faf3154` |
+| 4      | Vendors and products           | Merged      | 78/78   | #4                   | pass | `507e30b` |
+| 5      | PO engine                      | Merged      | 98/98   | #5                   | pass | `5983474` |
+| 6      | Approvals, ordering, receiving | In progress | 119/119 | —                    | —    | —         |
+| 7      | Frontend foundation            | Not started |         |                      |      |           |
+| 8      | Frontend workflows             | Not started |         |                      |      |           |
+| 9      | Dashboard and activity logs    | Not started |         |                      |      |           |
+| 10     | Comprehensive testing          | Not started |         |                      |      |           |
+| 11     | Security and code quality      | Not started |         |                      |      |           |
+| 12     | CI/CD and deployment           | Not started |         |                      |      |           |
+| 13     | Documentation                  | Not started |         |                      |      |           |
+| 14     | Final review                   | Not started |         |                      |      |           |
 
 ## Environment facts (checked 2026-12-18)
 
@@ -67,3 +67,14 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Decision: `vendorId` is fixed after PO creation (cancel and recreate to change vendor); list adds `q`
   (PO-number search) and sort by `createdAt`/`totalPaise`.
 - Atlas dev DB now holds `PO-2026-000001` (CANCELLED) from the verification run.
+
+### Phase 6 · Approvals, ordering, receiving
+
+- `services/poWorkflow.service.js`: approve/reject (D-03 policy: status, then SELF_APPROVAL, then
+  the officer threshold on the tax-inclusive total), order (eligibility lock), receive (BR-11,
+  BR-16, BR-17 steps 1–6 in one transaction, stock overflow guard).
+- Routes: `POST /purchase-orders/:id/{approve,reject}` for any role (policy in the service),
+  `/order` and `/receive` for ADMIN and OFFICER.
+- Finding: when two receipts race for the full remainder, the loser retries against a RECEIVED PO,
+  so it gets 409 `INVALID_TRANSITION` (status check, step 2) rather than 422 `OVER_RECEIPT`.
+- Atlas dev DB now also holds `PO-2026-000002` (RECEIVED, 10 x CAB-STL-4D, stock 1 → 11).

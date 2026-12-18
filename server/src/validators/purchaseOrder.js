@@ -51,3 +51,17 @@ export const listPoQuery = z.strictObject({
   createdTo: calendarDate.optional(),
   sort: z.enum(['createdAt', '-createdAt', 'totalPaise', '-totalPaise']).default('-createdAt'),
 });
+
+// BR-10: a rejection needs a real reason (whitespace-only fails after trimming).
+export const rejectBody = z.strictObject({
+  reason: z.string().trim().min(LIMITS.rejectionReasonMin).max(LIMITS.rejectionReasonMax),
+});
+
+export const receiveBody = z.strictObject({
+  idempotencyKey: z.uuid(),
+  lines: z
+    .array(z.strictObject({ productId: objectId, quantity }))
+    .min(1)
+    .max(LIMITS.linesMax)
+    .refine(uniqueProducts, 'each product may appear only once'),
+});
