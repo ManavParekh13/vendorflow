@@ -17,8 +17,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 9      | Dashboard and activity logs    | Merged      | 145/145 | #9                   | pass | `369959f` |
 | 10     | Comprehensive testing          | Merged      | 157/157 | #10                  | pass | `9a40f3f` |
 | 11     | Security and code quality      | Merged      | 160/160 | #11                  | pass | `3a28881` |
-| 12     | CI/CD and deployment           | In progress | 161/161 | —                    | —    | —         |
-| 13     | Documentation                  | Not started |         |                      |      |           |
+| 12     | CI/CD and deployment           | Merged      | 161/161 | #12                  | pass | `49a15bc` |
+| 13     | Documentation                  | In progress | 162/162 | —                    | —    | —         |
 | 14     | Final review                   | Not started |         |                      |      |           |
 
 ## Environment facts (checked 2026-12-18)
@@ -35,6 +35,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 ## Deferred human actions
 
 - Code0 activities 2–5.
+- README placeholders: deployment URLs, demo passwords, screenshots, Code0 evidence, license.
+- OpenAPI lint: `npx @redocly/cli lint server/src/docs/openapi.yaml`.
 - Deployment: Atlas database user and network access, demo seed, Render Blueprint, Vercel project,
   then the smoke test. Exact steps in docs/deployment.md ("Steps" and "Smoke test"). Blocked for
   Claude Code: the Vercel CLI needs the owner's 2FA and there is no Render CLI or API key.
@@ -177,3 +179,19 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - docs/deployment.md rewritten: separate `vendorflow_demo` database for the deployment, env tables,
   ordered manual steps and a 9-step smoke test.
 - **Not deployed.** The developer has to do the account steps; the doc lists them in order.
+
+### Phase 13 · Documentation
+
+- README: problem, features, demo accounts, workflow diagram, architecture, data model, API
+  summary, setup, environment, commands, tests, security, AI usage, limitations, future work,
+  and links to the planning files (D-18: they are not moved or copied into `docs/`).
+- Placeholders, clearly marked, for what only the developer can supply: deployment URLs, demo
+  passwords, screenshots, Code0 evidence and the license choice.
+- `server/src/docs/openapi.yaml`: OpenAPI 3.1 for all 36 endpoints, guarded by a test that compares
+  its operations with the route list. A full OpenAPI lint (Redocly CLI through `npx`) was not run in
+  this session; it is listed for the developer.
+- `docs/architecture.md` with system, layer and request-sequence diagrams.
+- Writing the README exposed two wrong statements in the draft (cancel from PENDING_APPROVAL;
+  receiving re-checking vendor eligibility). Both were checked against `poPolicy.js` and RCV-13,
+  and corrected before commit.
+- README followed from a fresh clone: install, tests, build and lint pass.
