@@ -1,0 +1,5 @@
+package-lock.json
+dist/
+coverage/
+# Approved planning documents: keep their formatting as written.
+/*.md

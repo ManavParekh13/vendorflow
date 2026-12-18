@@ -43,7 +43,7 @@ decisions, commands, actual results and blockers; each phase's test IDs are pass
 - [ ] `app.js` / `server.js` split; Express 5; Pino with redaction; Helmet; CORS allowlist; JSON body limit; `trust proxy` from env; 404 handler and central error handler producing the envelope
 - [ ] Startup replica-set check producing `CONFIG_ERROR` (D-08)
 - [ ] `runInTransaction` helper (D-08); test harness: `MongoMemoryReplSet` global setup, `deleteMany` between tests, file parallelism disabled
-- [ ] `GET /api/v1/health` `{status, db, registrationEnabled}`
+- [ ] `GET /api/v1/health` (liveness, always 200) `{status, db, registrationEnabled}`; `GET /api/v1/ready` (readiness, 200 or 503)
 - [ ] Vite + React client boots, with Tailwind and the Inter font
 - [ ] `.github/workflows/ci.yml`: `npm ci`, lint, test, client build on the `.nvmrc` Node (it runs on GitHub only after an approved push)
 - [ ] Skeleton smoke-test checklist (`docs/deployment.md`): Render + Atlas health with DB ping, Vercel build, CORS, `req.ip` check for `TRUST_PROXY`. Running it needs approval
@@ -141,7 +141,7 @@ decisions, commands, actual results and blockers; each phase's test IDs are pass
 ## Phase 12 · CI and deployment (0.75 h)
 
 - [ ] CI extended: mongod binary cache; confirmed with a green run after an approved push
-- [ ] `vercel.json`: SPA rewrite and CSP; Render: build/start commands, health check path, `TRUST_PROXY` confirmed by the smoke test; env table (`REGISTRATION_ENABLED=false` in production)
+- [ ] `vercel.json`: SPA rewrite and CSP; Render: build/start commands, health check path `/api/v1/health` (liveness), `TRUST_PROXY` confirmed by the smoke test; env table (`REGISTRATION_ENABLED=false` in production)
 - [ ] Deploy steps and a smoke-test checklist; no secrets, no paid resources, no push without approval
 - [ ] Verified by the developer: deployed health and the full workflow
 
@@ -149,7 +149,7 @@ decisions, commands, actual results and blockers; each phase's test IDs are pass
 
 - [ ] README: overview, problem, demo (officer, officer2, approver credentials only; shared-demo notice), features, screenshots (developer-supplied), stack, architecture, database, workflow, rules, API, setup/env/seed, tests, security (incl. localStorage XSS, no JWT revocation), AI usage and Code0, limitations (SPECIFICATION.md §10, cold starts), future improvements, license
 - [ ] README links to the root planning files; they are **not moved or duplicated** (D-18)
-- [ ] OpenAPI YAML for all 35 endpoints; `docs/architecture.md`
+- [ ] OpenAPI YAML for all 36 endpoints; `docs/architecture.md`
 - [ ] Code0 evidence only from developer-supplied material; missing items shown as marked placeholders
 - [ ] Verified: README followed from a fresh clone
 
