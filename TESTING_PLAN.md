@@ -2,7 +2,8 @@
 
 No test results are recorded here until tests are actually run. The spec's figure of 61 was
 illustrative. The approved decisions and the Code0 review (CR-27) brought the plan to **79** cases;
-the Phase 10 gap analysis added 9 more (REG-01–07, CLI-02–03), for **88**.
+the Phase 10 gap analysis added 9 more (REG-01–07, CLI-02–03), and the Phase 11 audit 2 (SEC-01–02),
+for **90**.
 Each one exists for a specific rule or risk; none were added to reach a number. One ID can contain
 several closely related assertions (for example, all the invalid-state requests for one action).
 
@@ -175,7 +176,16 @@ Found by comparing every business rule and route with the existing tests.
 | REG-06 | I | Approve whose audit insert fails | 500; PO still PENDING_APPROVAL with no `approvedBy`/`approvedAt`; a retry succeeds |
 | REG-07 | I | Product renamed, unit changed and re-priced after a PO was drafted | PO line snapshot and totals unchanged |
 
-**Total: 88** = SYS 3 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 3 + REG 7.
+### Audit regressions (2), added in Phase 11
+
+From docs/SECURITY_AUDIT.md.
+
+| ID | T | Scenario | Expect |
+|---|---|---|---|
+| SEC-01 | I | Admin creates a user; officer and approver read `/activity-logs` and the dashboard; admin reads the log | non-admins get the `USER_CREATED` entry without `email`; the admin sees it; the stored entry keeps it (F-02) |
+| SEC-02 | U | Parse `client/vercel.json` | `script-src 'self'` only, `object-src` and `frame-ancestors 'none'`, `connect-src` self plus one https API origin, `nosniff`, and the SPA rewrite (F-01, F-03) |
+
+**Total: 90** = SYS 3 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 3 + REG 7 + SEC 2.
 
 ## 3. Traceability
 
@@ -219,6 +229,7 @@ Found by comparing every business rule and route with the existing tests.
 | User pagination | USR-02 |
 | Dashboard monetary consistency | DSH-02 |
 | Authentication on every endpoint; role check before validation | REG-01, REG-02 |
+| User emails visible only to admins; SPA CSP | SEC-01, SEC-02 |
 
 ### Decisions
 
@@ -263,6 +274,9 @@ date, and pass/fail counts copied from the output.
 | 2026-12-18 | Headless Chrome dashboard and activity check (Claude Code) | KPIs present with no "spend"/"paid" wording; both charts render with labelled `role="img"`; hover tooltip; table view lists all 8 statuses; the activity filter "Purchase order received" shows only those rows, with actors by name and role; at 390 px the widest element ends at 390 px; a 500 from the dashboard API shows the error state and Retry recovers; an empty response shows zeros and the three empty states; no console errors | The empty and failure states were produced by intercepting the dashboard responses in the browser; the empty-database API response itself is covered by DSH-04. Screenshots reviewed by Claude Code, not committed |
 | 2026-12-18 | `npm test` (Phase 10, both workspaces), then the server suite twice more | server 14 files, 132 tests; client 3 files, 25 tests; 0 failed; the server suite passed 3 runs in a row | Adds REG-01–07, CLI-02, CLI-03. REG-03 and REG-05 failed on their first run because of test mistakes (reading `version` from the raw document, comparing the counter's `updatedAt`), fixed in the tests. Mutation checks: removing `authenticate` from the activity-log router fails REG-01; validating before the role check on `POST /products` fails REG-02 |
 | 2026-12-18 | Headless Chrome, two QA items (Claude Code) on Atlas `vendorflow_dev` | two tabs edit one draft: the second save shows "Someone else changed this draft" with Save disabled, stored notes are the first tab's; triple-clicking "Record receipt" for 2 units: one receipt, stock 15 → 17; no console errors | Synthetic POs PO-2026-000008 (draft) and PO-2026-000009 (partially received) remain in the dev DB |
+| 2026-12-18 | `npm audit` and `npm audit --omit=dev` (Phase 11) | 0 vulnerabilities in both | |
+| 2026-12-18 | `npm test` (Phase 11, both workspaces) | server 14 files, 133 tests; client 4 files, 27 tests; 0 failed | Adds SEC-01 (it failed before the F-02 fix, as expected) and SEC-02. Mutation check: adding `'unsafe-inline'` to `connect-src` fails SEC-02 |
+| 2026-12-18 | Production build served locally with the exact `client/vercel.json` headers and rewrite (API origin swapped for `http://localhost:4000`, `upgrade-insecure-requests` dropped for plain-http localhost), headless Chrome (Claude Code) | login, dashboard charts, PO list and detail, vendor dialog, selects and the activity page: 0 CSP violations, 0 console errors; reloading a deep link renders the page; self-hosted Inter loads; an injected inline script and a script from another host are both blocked | The real Vercel deployment still needs the same check (Phase 12) |
 
 ## 5. Manual QA checklist (browser)
 
