@@ -15,8 +15,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 7      | Frontend foundation            | Merged      | 135/135 | #7                   | pass | `5cace89` |
 | 8      | Frontend workflows             | Merged      | 137/137 | #8                   | pass | `772e318` |
 | 9      | Dashboard and activity logs    | Merged      | 145/145 | #9                   | pass | `369959f` |
-| 10     | Comprehensive testing          | In progress | 157/157 | —                    | —    | —         |
-| 11     | Security and code quality      | Not started |         |                      |      |           |
+| 10     | Comprehensive testing          | Merged      | 157/157 | #10                  | pass | `9a40f3f` |
+| 11     | Security and code quality      | In progress | 160/160 | —                    | —    | —         |
 | 12     | CI/CD and deployment           | Not started |         |                      |      |           |
 | 13     | Documentation                  | Not started |         |                      |      |           |
 | 14     | Final review                   | Not started |         |                      |      |           |
@@ -147,3 +147,16 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - No production code changed for the new server tests: all seven passed against the existing
   services once two test-side mistakes were fixed (see TESTING_PLAN.md §4).
 - The manual QA checklist stays the developer's; automated coverage is noted beside items.
+
+### Phase 11 · Security and code quality
+
+- Audit report written and committed before any fix: docs/SECURITY_AUDIT.md (7 findings: 1 high,
+  2 medium, 3 low, 1 info). `npm audit`: 0 vulnerabilities.
+- F-01 (high): no CSP for the SPA. Added `client/vercel.json` with a strict CSP and security
+  headers; checked against the production build served locally with the same headers.
+- F-02 (medium): user emails reached non-admins through activity-log metadata. Now removed from
+  what non-admins are served; the stored entry is unchanged.
+- F-03 (medium): no SPA fallback for deep links on Vercel. Added the rewrite.
+- Each fix has a regression test (SEC-01, SEC-02). Low findings are accepted and documented.
+- No architecture changes. The CSP's `connect-src` names the planned Render host; Phase 12 must keep it
+  in step with `VITE_API_URL` (docs/deployment.md).
