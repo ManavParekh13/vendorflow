@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPaise, parseRupees } from './money.js';
+import { estimateTotals, formatPaise, parseRupees } from './money.js';
 
 describe('CLI-01 rupee input to paise and back', () => {
   it.each([
@@ -28,5 +28,25 @@ describe('CLI-01 rupee input to paise and back', () => {
     for (const paise of [0, 1, 99, 1250, 125000, 5_000_000, Number.MAX_SAFE_INTEGER]) {
       expect(parseRupees(formatPaise(paise).slice(1))).toBe(paise);
     }
+  });
+});
+
+describe('estimateTotals mirrors the server rounding', () => {
+  it('rounds tax half-up per line, as in PO-07', () => {
+    // Server PO-07: 20 x 250,000 @ 18% and 3 x 1,001 @ 5% -> 5,003,003 / 900,150 / 5,903,153.
+    expect(
+      estimateTotals([
+        { quantity: 20, unitPricePaise: 250_000, taxRateBps: 1_800 },
+        { quantity: 3, unitPricePaise: 1_001, taxRateBps: 500 },
+      ]),
+    ).toEqual({ subtotalPaise: 5_003_003, taxPaise: 900_150, totalPaise: 5_903_153 });
+  });
+
+  it('returns null when the total leaves the safe-integer range', () => {
+    expect(
+      estimateTotals([
+        { quantity: 1_000_000, unitPricePaise: Number.MAX_SAFE_INTEGER, taxRateBps: 0 },
+      ]),
+    ).toBeNull();
   });
 });

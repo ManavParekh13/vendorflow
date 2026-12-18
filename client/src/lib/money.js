@@ -27,3 +27,26 @@ export function formatPaise(paise) {
   const fraction = String(abs % 100n).padStart(2, '0');
   return `${sign}₹${rupees}.${fraction}`;
 }
+
+// Same half-up, per-line rule as the server (BUSINESS_RULES.md §3). Only ever shown as an
+// estimate: the totals stored by the server are authoritative.
+export function estimateTotals(lines) {
+  let subtotal = 0n;
+  let tax = 0n;
+  for (const { quantity, unitPricePaise, taxRateBps } of lines) {
+    const lineSubtotal = BigInt(quantity) * BigInt(unitPricePaise);
+    subtotal += lineSubtotal;
+    tax += (lineSubtotal * BigInt(taxRateBps) + 5000n) / 10000n;
+  }
+  const total = subtotal + tax;
+  const safe = total <= BigInt(Number.MAX_SAFE_INTEGER);
+  return safe
+    ? { subtotalPaise: Number(subtotal), taxPaise: Number(tax), totalPaise: Number(total) }
+    : null;
+}
+
+/** "18" -> 1800 basis points; a percentage has the same shape as a rupee amount. */
+export const parsePercentToBps = parseRupees;
+
+/** 1800 -> "18%", 1250 -> "12.5%". */
+export const formatBps = (bps) => `${(bps / 100).toString()}%`;

@@ -12,8 +12,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 4      | Vendors and products           | Merged      | 78/78   | #4                   | pass | `507e30b` |
 | 5      | PO engine                      | Merged      | 98/98   | #5                   | pass | `5983474` |
 | 6      | Approvals, ordering, receiving | Merged      | 119/119 | #6                   | pass | `37aab0a` |
-| 7      | Frontend foundation            | In progress | 135/135 | —                    | —    | —         |
-| 8      | Frontend workflows             | Not started |         |                      |      |           |
+| 7      | Frontend foundation            | Merged      | 135/135 | #7                   | pass | `5cace89` |
+| 8      | Frontend workflows             | In progress | 137/137 | —                    | —    | —         |
 | 9      | Dashboard and activity logs    | Not started |         |                      |      |           |
 | 10     | Comprehensive testing          | Not started |         |                      |      |           |
 | 11     | Security and code quality      | Not started |         |                      |      |           |
@@ -94,3 +94,21 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Root `npm test` now runs both workspaces (`--workspaces`), so CI runs CLI-01.
 - Bundle is 710 kB (227 kB gzip), all from the specified libraries. Route-level code splitting
   is left for Phase 8, when the pages exist.
+
+### Phase 8 · Frontend workflows
+
+- Pages: purchase orders (list, create/edit, detail with role- and status-aware actions),
+  approvals queue, vendors (list, detail, form, archive/restore), products, inventory (all or
+  low stock), and admin user management. Every page is a lazy route, so each loads its own chunk.
+- The UI hides actions as a convenience only; the server stays the authority (403s are shown).
+  The creator sees why they cannot approve their own PO; an officer sees the approval-limit note.
+- The PO form shows an estimate that uses the same per-line half-up tax as the server, and
+  labels the stored server total as authoritative after saving. A stale `version` (409
+  `STALE_VERSION`) shows a reload prompt instead of overwriting.
+- Receiving generates an idempotency key each time the dialog opens and keeps it for an
+  unchanged retry, so a retried request after a lost response cannot double-receive.
+- Form selects got `id`s tied to their visible labels (found by the headless check, which could
+  not tell two "Vendor" selects apart).
+- Screenshot review found the PO detail page 462 px wide on a 390 px screen: implicit grid tracks
+  sized to a wide card. Fixed with `grid-cols-1` (`minmax(0, 1fr)`) on the page grids and
+  `wrap-anywhere` on detail values.
