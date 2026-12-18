@@ -2,6 +2,7 @@ import {
   Boxes,
   ClipboardCheck,
   FileText,
+  History,
   LayoutDashboard,
   Package,
   Truck,
@@ -16,6 +17,7 @@ export const NAV_ITEMS = [
   { to: '/vendors', label: 'Vendors', icon: Truck },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/activity', label: 'Activity', icon: History },
   { to: '/settings/users', label: 'Users', icon: Users, roles: ['ADMIN'] },
 ];
 
