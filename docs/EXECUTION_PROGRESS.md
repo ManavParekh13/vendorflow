@@ -1,0 +1,44 @@
+# Execution progress
+
+Persistent checkpoint for autonomous execution (directive of 2026-12-18). A new session resumes
+from the first phase that is not **Merged**. Results are copied from actual runs only.
+
+| Prompt | Phase                          | Status      | Tests | PR                   | CI   | Merge     |
+| ------ | ------------------------------ | ----------- | ----- | -------------------- | ---- | --------- |
+| 0      | Planning                       | Done        | —     | — (commit `9dee147`) | —    | on `main` |
+| 1      | Foundation + basic CI          | Merged      | 20/20 | #1                   | pass | `9a499a4` |
+| 2      | Models and seed                | In progress | 43/43 | —                    | —    | —         |
+| 3      | Auth and RBAC                  | Not started |       |                      |      |           |
+| 4      | Vendors and products           | Not started |       |                      |      |           |
+| 5      | PO engine                      | Not started |       |                      |      |           |
+| 6      | Approvals, ordering, receiving | Not started |       |                      |      |           |
+| 7      | Frontend foundation            | Not started |       |                      |      |           |
+| 8      | Frontend workflows             | Not started |       |                      |      |           |
+| 9      | Dashboard and activity logs    | Not started |       |                      |      |           |
+| 10     | Comprehensive testing          | Not started |       |                      |      |           |
+| 11     | Security and code quality      | Not started |       |                      |      |           |
+| 12     | CI/CD and deployment           | Not started |       |                      |      |           |
+| 13     | Documentation                  | Not started |       |                      |      |           |
+| 14     | Final review                   | Not started |       |                      |      |           |
+
+## Environment facts (checked 2026-12-18)
+
+- `server/.env` (git-ignored) points at Atlas database `vendorflow_dev`; seeded 4/8/24.
+- Atlas is a replica set; transactions verified.
+- GitHub CLI authenticated; `delete_branch_on_merge` is false; `main` has no branch protection.
+- Vercel CLI installed but unusable: the account must enable 2FA in a browser (human action).
+- Render: no CLI or API key available (human action: create the service from `render.yaml`).
+- Atlas CLI token expired (not needed; the driver connects with `MONGODB_URI`).
+- Code0 (`frigga.code0` 2.3.5) exposes only VS Code UI commands: no CLI, MCP or API. Activities
+  2–5 need the developer (see `docs/CODE0_REMAINING_ACTIVITIES.md` once written).
+
+## Deferred human actions
+
+- Code0 activities 2–5.
+- Deployment platform access (Vercel 2FA, Render service creation).
+
+## Phase log
+
+### Phase 2 · Models and seed
+
+- Atlas `vendorflow_dev` seeded and verified (TESTING_PLAN.md §4).

@@ -82,6 +82,18 @@ non-negative safe integers; money is in paise. Limits are in §9.
 | ActivityLog | actorId, action, entityType, entityId, metadata, createdAt | entityType+entityId+createdAt; createdAt |
 | Counter (D-09) | `_id` (string), `seq` (integer) | `_id` |
 
+**Required and optional fields (Phase 2; Phase 4 validators must match):**
+
+| Collection | Required | Optional (with default) |
+|---|---|---|
+| User | name, email, passwordHash, role | status (`PENDING`), isDemoAccount (`false`) |
+| Vendor | vendorCode, name, companyName, email, phone, address.{line1, city, state, postalCode, country}, createdBy | category, address.line2, status (`ACTIVE`) |
+| Product | sku, name, category, vendorId, unitPricePaise, taxRateBps, unit | description, stockQuantity (`0`), reorderLevel (`0`), isActive (`true`) |
+| PurchaseOrder | poNumber, vendorId, items (1–100), subtotalPaise, taxPaise, totalPaise, createdBy | status (`DRAFT`), approval/rejection/order fields, expectedDeliveryDate, notes, receipts |
+| ActivityLog | actorId, action, entityType, entityId | metadata (`{}`) |
+
+The schema has no tax-registration (GSTIN) field and none is added.
+
 **PO item (embedded):** productId, productName, sku, unit, orderedQuantity, receivedQuantity
 (default 0), unitPricePaise, taxRateBps, lineSubtotalPaise, lineTaxPaise, lineTotalPaise. The
 item snapshots name, sku, unit, price and tax rate (D-14).
@@ -91,16 +103,19 @@ string, each `{productId, quantity}`), statusAfter, receivedBy, receivedAt.
 
 **Counter documents:**
 - `po-<YYYY>`: PO numbering. Inside the PO-create transaction,
-  `findOneAndUpdate({_id: 'po-<YYYY>'}, {$inc: {seq: 1}}, {upsert: true, new: true, session})`
+  `findOneAndUpdate({_id: 'po-<YYYY>'}, {$inc: {seq: 1}}, {upsert: true, returnDocument: 'after', session})`
   produces `PO-<YYYY>-<seq zero-padded to 6>`, where YYYY is the current year in Asia/Kolkata.
   The sequence restarts each year. An aborted create rolls back its increment (CR-19).
 - `user-admin-guard`: a serialization point for role and status changes (CR-02); see
   BUSINESS_RULES.md §6.
 
 **Stock (D-10):** `stockQuantity` can be set (default 0) only at product creation. After that,
-only receiving changes it.
+only receiving changes it. The 1,000,000,000 limit applies to initial stock only; receiving may
+take stock past it, but stock must always stay a non-negative safe integer, so the receive
+service must guard against overflow (BUSINESS_RULES.md §5, step 5).
 
-**ActivityLog** is append-only: no update or delete path exists. Metadata is built from an
+**ActivityLog** is append-only: no update or delete path exists. It records `createdAt` only
+(no `updatedAt`). Metadata is built from an
 allowlist for each action and never contains passwords, hashes, tokens or request bodies (D-20, CR-12).
 
 ## 4. Procurement workflow
