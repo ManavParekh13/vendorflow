@@ -13,8 +13,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 5      | PO engine                      | Merged      | 98/98   | #5                   | pass | `5983474` |
 | 6      | Approvals, ordering, receiving | Merged      | 119/119 | #6                   | pass | `37aab0a` |
 | 7      | Frontend foundation            | Merged      | 135/135 | #7                   | pass | `5cace89` |
-| 8      | Frontend workflows             | In progress | 137/137 | —                    | —    | —         |
-| 9      | Dashboard and activity logs    | Not started |         |                      |      |           |
+| 8      | Frontend workflows             | Merged      | 137/137 | #8                   | pass | `772e318` |
+| 9      | Dashboard and activity logs    | In progress | 145/145 | —                    | —    | —         |
 | 10     | Comprehensive testing          | Not started |         |                      |      |           |
 | 11     | Security and code quality      | Not started |         |                      |      |           |
 | 12     | CI/CD and deployment           | Not started |         |                      |      |           |
@@ -112,3 +112,23 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Screenshot review found the PO detail page 462 px wide on a 390 px screen: implicit grid tracks
   sized to a wide card. Fixed with `grid-cols-1` (`minmax(0, 1fr)`) on the page grids and
   `wrap-anywhere` on detail values.
+
+### Phase 9 · Dashboard and activity logs
+
+- `GET /dashboard/summary`, `GET /dashboard/procurement-trends` and `GET /activity-logs` for every
+  authenticated role (D-20). Each metric follows SPECIFICATION.md §9a. Committed and received values are
+  summed in BigInt and checked once; trends bucket `approvedAt` by IST month over the last 6 months.
+- The summary scans committed POs on each request (`shortcut:` comment in the service): fine at
+  assessment scale. A stored rollup is the upgrade path if PO volume grows.
+- Unknown query parameters on the dashboard endpoints give 400, as on every other endpoint (D-22).
+- Dashboard UI: six KPI tiles (low stock and pending approvals link to their pages), a status bar
+  chart and a monthly committed-value chart (Recharts, one series each, so one brand colour
+  validated with the dataviz palette checker and no legend), a tooltip on hover, a "Show as
+  table" view for each chart, recent POs and recent activity. The page states that values are
+  commitments and goods received, not payments.
+- Read-only `/activity` page with record-type and action filters.
+- Recharts loads only with the dashboard chunk (423 kB), not in the main bundle.
+- The browser check found three issues, all fixed: the Activity nav link had not been added
+  (CRLF mismatch in the edit script), the page Retry refetched only one of the two queries, and
+  a lazy page that failed to load showed the router's developer error screen. Pages now render a
+  "This page could not load / Reload" state inside the shell.
