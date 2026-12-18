@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build outputs
+dist/
+build/
+coverage/
+.vercel/
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local planning PDFs
+VendorFlow_Engineering_Specification.pdf
+VendorFlow_Claude_Code_Prompts.pdf
+
+# Local AI configuration
+.claude/settings.local.json

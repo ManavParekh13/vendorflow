@@ -1,0 +1,46 @@
+# VendorFlow — AI Development Record
+
+The developer owns the architecture, decisions, independent verification and final submission.
+Claude Code is the main implementation assistant. **Code0 is mandatory for the assessment** and
+cannot be replaced by Claude Code output.
+
+## Rules
+
+1. Record only activity that actually happened. Never invent prompts, findings, outputs or screenshots.
+2. Each entry states the independent verification: what was checked, by whom, and how.
+3. Rejected or deferred AI suggestions are recorded too, with the reason.
+4. Evidence (screenshots, exported transcripts, test output) goes in `docs/evidence/code0/` and is
+   linked from here. Until it is added, an entry says where the evidence is held.
+5. If no real bug comes up, record four genuine Code0 activities. Do not stage a bug.
+
+## Claude Code log
+
+| Phase | Date | Prompt (summary) | Output | Developer decision | Independent verification |
+|---|---|---|---|---|---|
+| 0 | 2026-12-18 | Prompt 0: read the spec, create six planning files, list risks and decisions | 6 planning files; decision register D-01–D-23 | Round 1: approved D-01, 03, 09, 11, 16, 19; modified D-04, 05, 06, 10, 18; added mandatory items | Developer review of the findings |
+| 0 (rev 1) | 2026-12-18 | Apply round-1 decisions | Endpoints 33 -> 35; planned tests 61 -> 66 | Round 2: remaining decisions approved or modified (D-02, 07, 08, 12–15, 17, 20, 22, 23) | Developer review |
+| 0 (rev 2) | 2026-12-18 | Apply round-2 decisions and the Code0 review findings | All 23 decisions final; CR-01–CR-28; planned tests 66 -> 79; time plan 19.75 h | _pending developer approval_ | Claude Code checked each Code0 finding against the planning files (classified as new / fix / existing in SPECIFICATION.md §12) and re-read all six files in full after editing |
+
+## Code0 activities
+
+Status (as reported by the developer): Code0 is installed in VS Code. Its evidence-export process
+is still being verified manually.
+
+| # | Activity | When | Actual prompt | Findings | Accepted / rejected | Independent verification | Outcome | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Architecture analysis (read-only) | 2026-12-18, on the planning documents, before any code | _To be transcribed from the developer's Code0 screenshots_ | Architectural inconsistencies, authentication risks, transaction and concurrency risks, missing tests, maintainability improvements (itemized as CR-01–CR-28 in SPECIFICATION.md §12) | All findings accepted. Three corrected errors in the earlier plan (CR-17, CR-22, CR-25). Items under "scope limitations" accepted as documented limitations, not features (CR-28) | Developer performed the review. Claude Code checked each finding against the then-current planning files before applying it | **Architectural decisions updated; implementation verification pending.** No defects fixed and no tests run yet, because no code exists | Developer-held Code0 screenshots; to be copied to `docs/evidence/code0/` |
+| 2 | PO function tracing | after Phase 5, again after Phase 8 | _TBD_ | _TBD_ | _TBD_ | trace UI -> API -> service -> MongoDB; inspect network and stored document | _TBD_ | _TBD_ |
+| 3 | Real debugging | only if a real bug occurs | _TBD_ | _TBD_ | _TBD_ | reproduce, minimal fix, regression test | _TBD_ | _TBD_ |
+| 4 | Code quality review | Phase 11 | _TBD_ | _TBD_ | _TBD_ | inspect services, transactions, authorization | _TBD_ | _TBD_ |
+| 5 | Testing gap analysis | Phase 10 | _TBD_ | _TBD_ | _TBD_ | compare with BUSINESS_RULES.md; run added tests | _TBD_ | _TBD_ |
+
+Note: activity 1 reviewed the planning documents. A Code0 architecture check on real code after
+Phase 1 is optional and would be recorded as its own entry.
+
+### Code0 prompts (from the playbook; run in Code0, not Claude Code)
+
+1. **Architecture:** Analyze repository module boundaries, database relationships, auth, API lifecycle, separation of concerns and missing validation. Reference actual files/functions. Do not modify files.
+2. **Tracing:** Trace PO creation from React form through Axios, Express route, middleware, controller, service and Mongoose persistence. Identify validations and duplicated logic. Do not modify files.
+3. **Debugging:** Investigate this actual reproducible issue: [insert issue]. Trace the root cause, propose the smallest fix and regression test. Avoid unrelated changes.
+4. **Code quality:** Review PO, approval and inventory services for readability, duplication, authorization, error handling, transactions and concurrency. Rank findings by severity and cite files. Do not modify before review.
+5. **Test gaps:** Compare tests with implemented business rules. Identify missing authorization, transition, concurrency and integrity cases. Prioritize by business impact; avoid redundant tests.
