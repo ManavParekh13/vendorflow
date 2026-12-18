@@ -50,3 +50,11 @@ from the first phase that is not **Merged**. Results are copied from actual runs
   `middleware/auth.js` (`authenticate`, `authorize(...roles)`), `utils/query.js` (`paginate`,
   `searchFilter`), `services/activity.service.js` (`logActivity(session, …)`), `utils/errors.js` helpers.
 - Tests: `tests/fixtures/factories.js` (`makeApp`, `createUser`, `bearer`).
+
+### Phase 4 · Vendors and products
+
+- 13 endpoints. `services/eligibility.service.js` exports `lockActiveVendor` and
+  `lockEligibleVendorAndProducts(session, vendorId, productIds)` for Phases 5–6.
+- Decision: `vendorCode`, `sku`, `vendorId` and `stockQuantity` are not editable by PATCH (400);
+  vendor status changes only through archive/restore. Unknown vendor on product create gives 404.
+- Product responses add `vendor {vendorCode, name, status}`, `orderable` and `lowStock`.

@@ -37,3 +37,40 @@ export async function createUser(overrides = {}) {
 export const bearer = (user) => ({
   Authorization: `Bearer ${signToken(user._id, makeEnv().JWT_SECRET)}`,
 });
+
+let codeSequence = 0;
+export async function createVendor(overrides = {}) {
+  const { Vendor } = await import('../../src/models/index.js');
+  codeSequence += 1;
+  return Vendor.create({
+    vendorCode: `VEN-${String(codeSequence).padStart(4, '0')}`,
+    name: `Vendor ${codeSequence}`,
+    companyName: `Vendor ${codeSequence} Pvt Ltd`,
+    email: `vendor${codeSequence}@test.example`,
+    phone: '+91 90000 00000',
+    address: {
+      line1: '1 Road',
+      city: 'Mumbai',
+      state: 'Maharashtra',
+      postalCode: '400001',
+      country: 'India',
+    },
+    createdBy: overrides.createdBy ?? (await createUser({ role: 'ADMIN' }))._id,
+    ...overrides,
+  });
+}
+
+export async function createProduct(overrides = {}) {
+  const { Product } = await import('../../src/models/index.js');
+  codeSequence += 1;
+  return Product.create({
+    sku: `SKU-${String(codeSequence).padStart(4, '0')}`,
+    name: `Product ${codeSequence}`,
+    category: 'Stationery',
+    unit: 'piece',
+    unitPricePaise: 10_000,
+    taxRateBps: 1_800,
+    vendorId: overrides.vendorId ?? (await createVendor())._id,
+    ...overrides,
+  });
+}

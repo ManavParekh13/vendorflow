@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { health, ready } from '../controllers/health.controller.js';
 import { authRoutes } from './auth.routes.js';
 import { userRoutes } from './user.routes.js';
+import { vendorRoutes } from './vendor.routes.js';
+import { productRoutes } from './product.routes.js';
 
 export function apiRouter(env) {
   const router = Router();
@@ -9,5 +11,7 @@ export function apiRouter(env) {
   router.get('/ready', ready);
   router.use('/auth', authRoutes(env));
   router.use('/users', userRoutes);
+  router.use('/vendors', vendorRoutes);
+  router.use('/products', productRoutes);
   return router;
 }
