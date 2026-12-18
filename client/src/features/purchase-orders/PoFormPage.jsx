@@ -37,7 +37,7 @@ const schema = z.object({
       'Each product only once',
     ),
   expectedDeliveryDate: z.string(),
-  notes: z.string().max(2000),
+  notes: z.string().trim().max(1000, 'At most 1,000 characters'),
 });
 
 const toForm = (po) => ({

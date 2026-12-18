@@ -34,7 +34,7 @@ const schema = (isEdit) =>
       .regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, 'Use 2-30 letters, digits or hyphens'),
     vendorId: isEdit ? z.string() : z.string().min(1, 'Choose a vendor'),
     name: z.string().trim().min(1, 'Enter a name').max(120),
-    description: z.string().trim().max(2000),
+    description: z.string().trim().max(1000, 'At most 1,000 characters'),
     category: z.string().trim().min(1, 'Enter a category').max(120),
     unit: z.string().trim().min(1, 'Enter a unit, for example piece or box').max(120),
     price: z
