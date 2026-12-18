@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only token; a newer push to the same branch cancels the older run.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -23,5 +31,9 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - run: npm run lint
+      - run: npx prettier --check .
       - run: npm test
       - run: npm run build
+        env:
+          # Any origin satisfies the build guard; deployments set the real one.
+          VITE_API_URL: https://vendorflow-api.onrender.com
