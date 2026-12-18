@@ -26,6 +26,19 @@ const schema = z.object({
     .regex(/^(false|\d+)$/, 'must be a hop count (e.g. 1) or "false"')
     .default('false')
     .transform((v) => (v === 'false' ? false : Number(v))),
+  // Per-IP auth limits (CR-05).
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .default(15 * 60 * 1000),
+  REGISTER_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
+  REGISTER_RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .default(60 * 60 * 1000),
   REGISTRATION_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
