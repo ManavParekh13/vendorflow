@@ -4,6 +4,7 @@ import { authRoutes } from './auth.routes.js';
 import { userRoutes } from './user.routes.js';
 import { vendorRoutes } from './vendor.routes.js';
 import { productRoutes } from './product.routes.js';
+import { purchaseOrderRoutes } from './purchaseOrder.routes.js';
 
 export function apiRouter(env) {
   const router = Router();
@@ -13,5 +14,6 @@ export function apiRouter(env) {
   router.use('/users', userRoutes);
   router.use('/vendors', vendorRoutes);
   router.use('/products', productRoutes);
+  router.use('/purchase-orders', purchaseOrderRoutes);
   return router;
 }
