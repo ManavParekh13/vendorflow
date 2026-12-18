@@ -63,3 +63,7 @@ whose assertions are weaker than the plan states, and business rules in BUSINESS
 test exercises. Then review the server code for duplication, dead code, inconsistent error codes
 or naming, and functions that mix HTTP concerns into services. Rank findings by impact.
 ```
+
+Claude Code's own gap analysis (Phase 10) is in TESTING_PLAN.md §2, "Regression gaps". Run Code0
+without pointing it there first, then compare: agreement and anything Code0 finds that Claude Code
+missed are both worth recording.
