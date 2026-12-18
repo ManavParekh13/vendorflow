@@ -58,3 +58,12 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Decision: `vendorCode`, `sku`, `vendorId` and `stockQuantity` are not editable by PATCH (400);
   vendor status changes only through archive/restore. Unknown vendor on product create gives 404.
 - Product responses add `vendor {vendorCode, name, status}`, `orderable` and `lowStock`.
+
+### Phase 5 · PO engine
+
+- `utils/money.js` (`lineAmounts`, `calculateTotals`, `receivedLineValue`), `utils/time.js` (IST),
+  `services/poPolicy.js` (`TRANSITIONS`, `assertTransition`, `receivedStatus`, threshold),
+  `services/purchaseOrder.service.js` (exports `transition(session, po, action, to, extra)` for Phase 6).
+- Decision: `vendorId` is fixed after PO creation (cancel and recreate to change vendor); list adds `q`
+  (PO-number search) and sort by `createdAt`/`totalPaise`.
+- Atlas dev DB now holds `PO-2026-000001` (CANCELLED) from the verification run.
