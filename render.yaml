@@ -1,0 +1,31 @@
+# Render Blueprint for the API (free plan). Applying it is a manual, approved step: see
+# docs/deployment.md. Values marked `sync: false` are entered in the Render dashboard, never here.
+services:
+  - type: web
+    name: vendorflow-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Server workspace only, production dependencies only (bcrypt ships linux-x64 prebuilds).
+    buildCommand: npm ci --workspace server --omit=dev
+    startCommand: npm start
+    # Liveness, not readiness: see "Which probe" in docs/deployment.md.
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUST_PROXY
+        sync: false
+      - key: REGISTRATION_ENABLED
+        value: 'false'
+      - key: LOG_LEVEL
+        value: info

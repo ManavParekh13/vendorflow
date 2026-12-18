@@ -3,7 +3,7 @@
 No test results are recorded here until tests are actually run. The spec's figure of 61 was
 illustrative. The approved decisions and the Code0 review (CR-27) brought the plan to **79** cases;
 the Phase 10 gap analysis added 9 more (REG-01–07, CLI-02–03), and the Phase 11 audit 2 (SEC-01–02),
-for **90**.
+and Phase 12 one (SYS-04), for **91**.
 Each one exists for a specific rule or risk; none were added to reach a number. One ID can contain
 several closely related assertions (for example, all the invalid-state requests for one action).
 
@@ -31,13 +31,14 @@ several closely related assertions (for example, all the invalid-state requests 
 
 `U` = unit, `I` = integration.
 
-### System (3)
+### System (4)
 
 | ID | T | Scenario | Expect |
 |---|---|---|---|
 | SYS-01 | I | `GET /api/v1/health` and `GET /api/v1/ready` with the DB connected and disconnected; unknown route | health always 200 (`db: down`, `status: degraded` when disconnected); ready 200 when connected, 503 `SERVICE_UNAVAILABLE` when disconnected; 404 error envelope |
 | SYS-02 | U/I | Startup check against a DB without a replica set (standalone memory server or a stubbed `hello`) | throws `CONFIG_ERROR` with a clear message; the server does not listen |
 | SYS-03 | U | Env validation: missing, short or placeholder `JWT_SECRET`; `TRUST_PROXY=true`; missing `CORS_ORIGINS` | each rejected with a named error |
+| SYS-04 | I | Request with `X-Forwarded-For: 203.0.113.7` under `TRUST_PROXY=1` and `false` (added in Phase 12) | the request log's `ip` is the forwarded address only when the hop is trusted; the deploy smoke test relies on this field |
 
 ### Auth (13)
 
@@ -185,7 +186,7 @@ From docs/SECURITY_AUDIT.md.
 | SEC-01 | I | Admin creates a user; officer and approver read `/activity-logs` and the dashboard; admin reads the log | non-admins get the `USER_CREATED` entry without `email`; the admin sees it; the stored entry keeps it (F-02) |
 | SEC-02 | U | Parse `client/vercel.json` | `script-src 'self'` only, `object-src` and `frame-ancestors 'none'`, `connect-src` self plus one https API origin, `nosniff`, and the SPA rewrite (F-01, F-03) |
 
-**Total: 90** = SYS 3 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 3 + REG 7 + SEC 2.
+**Total: 91** = SYS 4 + AUTH 13 + USR 6 + VP 13 + PO 18 + APR 6 + RCV 13 + ACT 2 + DSH 4 + CLI 3 + REG 7 + SEC 2.
 
 ## 3. Traceability
 
@@ -277,6 +278,9 @@ date, and pass/fail counts copied from the output.
 | 2026-12-18 | `npm audit` and `npm audit --omit=dev` (Phase 11) | 0 vulnerabilities in both | |
 | 2026-12-18 | `npm test` (Phase 11, both workspaces) | server 14 files, 133 tests; client 4 files, 27 tests; 0 failed | Adds SEC-01 (it failed before the F-02 fix, as expected) and SEC-02. Mutation check: adding `'unsafe-inline'` to `connect-src` fails SEC-02 |
 | 2026-12-18 | Production build served locally with the exact `client/vercel.json` headers and rewrite (API origin swapped for `http://localhost:4000`, `upgrade-insecure-requests` dropped for plain-http localhost), headless Chrome (Claude Code) | login, dashboard charts, PO list and detail, vendor dialog, selects and the activity page: 0 CSP violations, 0 console errors; reloading a deep link renders the page; self-hosted Inter loads; an injected inline script and a script from another host are both blocked | The real Vercel deployment still needs the same check (Phase 12) |
+| 2026-12-18 | `npm test` (Phase 12, both workspaces) | server 14 files, 134 tests; client 4 files, 27 tests; 0 failed | Adds SYS-04 |
+| 2026-12-18 | Render build simulated in a clean clone: `npm ci --workspace server --omit=dev` (Claude Code) | 129 packages, no client or dev packages; `server/src/app.js` loads; `server.js` without env exits with `CONFIG_ERROR` naming the missing variables; bcrypt hashes and verifies from its prebuilt binary | Real Render and Vercel deployments not performed (need the developer's accounts) |
+| 2026-12-18 | Client build guard (Claude Code) | empty `VITE_API_URL` and one with a path both fail the build with a clear message; the local `.env` origin builds | |
 
 ## 5. Manual QA checklist (browser)
 
