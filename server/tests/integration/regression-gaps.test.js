@@ -184,3 +184,31 @@ describe('concurrency, idempotency and rollback gaps', () => {
     expect(before).toMatchObject({ productName: 'Paper', unit: 'piece', unitPricePaise: 250_000 });
   });
 });
+
+describe('audit findings (docs/SECURITY_AUDIT.md)', () => {
+  it('SEC-01 (F-02) user emails in activity metadata are visible to admins only', async () => {
+    const admin = await createUser({ role: 'ADMIN' });
+    const body = {
+      name: 'Ria',
+      email: 'ria@test.example',
+      password: 'correct-horse-battery',
+      role: 'APPROVER',
+    };
+    expect((await api(app, admin).post(`${V1}/users`, body)).status).toBe(201);
+    const officer = await createUser({ role: 'PROCUREMENT_OFFICER' });
+    const approver = await createUser({ role: 'APPROVER' });
+    for (const viewer of [officer, approver]) {
+      const logs = (await api(app, viewer).get(`${V1}/activity-logs`)).body.data.items;
+      const summary = (await api(app, viewer).get(`${V1}/dashboard/summary`)).body.data;
+      for (const entry of [...logs, ...summary.recentActivity]) {
+        expect(entry.action).toBe('USER_CREATED');
+        expect(entry.metadata).toEqual({ role: 'APPROVER' });
+      }
+      expect(JSON.stringify({ logs, summary })).not.toContain('ria@test.example');
+    }
+    const forAdmin = (await api(app, admin).get(`${V1}/activity-logs`)).body.data.items[0];
+    expect(forAdmin.metadata).toEqual({ email: 'ria@test.example', role: 'APPROVER' });
+    // The stored entry is never altered.
+    expect((await ActivityLog.findOne().lean()).metadata.email).toBe('ria@test.example');
+  });
+});

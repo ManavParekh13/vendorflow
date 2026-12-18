@@ -2,6 +2,7 @@ import { PO_STATUSES } from '../constants/enums.js';
 import { ActivityLog, Product, PurchaseOrder } from '../models/index.js';
 import { receivedLineValue, toSafeNumber } from '../utils/money.js';
 import { istDate, istDayStart } from '../utils/time.js';
+import { forViewer } from './activity.service.js';
 import { LOW_STOCK, activeVendorIds } from './product.service.js';
 
 // Committed procurement value counts these statuses (SPECIFICATION.md §9a, CR-26).
@@ -41,7 +42,7 @@ async function statusBreakdown() {
   return counts;
 }
 
-export async function getSummary() {
+export async function getSummary(viewer) {
   const vendorIds = await activeVendorIds();
   const orderable = { isActive: true, vendorId: { $in: vendorIds } };
   const [
@@ -77,7 +78,7 @@ export async function getSummary() {
     ...money,
     statusBreakdown: statusCounts,
     recentPurchaseOrders,
-    recentActivity,
+    recentActivity: forViewer(viewer, recentActivity),
   };
 }
 
