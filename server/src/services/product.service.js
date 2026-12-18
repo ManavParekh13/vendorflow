@@ -6,7 +6,7 @@ import { logActivity } from './activity.service.js';
 import { lockActiveVendor } from './eligibility.service.js';
 
 const VENDOR_FIELDS = 'vendorCode name status';
-const LOW_STOCK = { $expr: { $lte: ['$stockQuantity', '$reorderLevel'] } };
+export const LOW_STOCK = { $expr: { $lte: ['$stockQuantity', '$reorderLevel'] } };
 
 const duplicate = (err) => {
   if (err.code === 11000) throw conflict('DUPLICATE', 'A product with this SKU already exists');
@@ -26,7 +26,7 @@ const decorate = (p) => {
   };
 };
 
-const activeVendorIds = () => Vendor.distinct('_id', { status: 'ACTIVE' });
+export const activeVendorIds = () => Vendor.distinct('_id', { status: 'ACTIVE' });
 
 async function findPage(filter, { page, limit, sort }) {
   const [items, total] = await Promise.all([

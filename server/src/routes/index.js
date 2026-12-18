@@ -5,6 +5,7 @@ import { userRoutes } from './user.routes.js';
 import { vendorRoutes } from './vendor.routes.js';
 import { productRoutes } from './product.routes.js';
 import { purchaseOrderRoutes } from './purchaseOrder.routes.js';
+import { activityLogRoutes, dashboardRoutes } from './dashboard.routes.js';
 
 export function apiRouter(env) {
   const router = Router();
@@ -15,5 +16,7 @@ export function apiRouter(env) {
   router.use('/vendors', vendorRoutes);
   router.use('/products', productRoutes);
   router.use('/purchase-orders', purchaseOrderRoutes);
+  router.use('/dashboard', dashboardRoutes);
+  router.use('/activity-logs', activityLogRoutes);
   return router;
 }
