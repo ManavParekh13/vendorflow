@@ -16,8 +16,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 8      | Frontend workflows             | Merged      | 137/137 | #8                   | pass | `772e318` |
 | 9      | Dashboard and activity logs    | Merged      | 145/145 | #9                   | pass | `369959f` |
 | 10     | Comprehensive testing          | Merged      | 157/157 | #10                  | pass | `9a40f3f` |
-| 11     | Security and code quality      | In progress | 160/160 | —                    | —    | —         |
-| 12     | CI/CD and deployment           | Not started |         |                      |      |           |
+| 11     | Security and code quality      | Merged      | 160/160 | #11                  | pass | `3a28881` |
+| 12     | CI/CD and deployment           | In progress | 161/161 | —                    | —    | —         |
 | 13     | Documentation                  | Not started |         |                      |      |           |
 | 14     | Final review                   | Not started |         |                      |      |           |
 
@@ -35,7 +35,9 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 ## Deferred human actions
 
 - Code0 activities 2–5.
-- Deployment platform access (Vercel 2FA, Render service creation).
+- Deployment: Atlas database user and network access, demo seed, Render Blueprint, Vercel project,
+  then the smoke test. Exact steps in docs/deployment.md ("Steps" and "Smoke test"). Blocked for
+  Claude Code: the Vercel CLI needs the owner's 2FA and there is no Render CLI or API key.
 
 ## Phase log
 
@@ -160,3 +162,18 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 - Each fix has a regression test (SEC-01, SEC-02). Low findings are accepted and documented.
 - No architecture changes. The CSP's `connect-src` names the planned Render host; Phase 12 must keep it
   in step with `VITE_API_URL` (docs/deployment.md).
+
+### Phase 12 · CI/CD and deployment
+
+- CI: added a Prettier check, a read-only `GITHUB_TOKEN`, and cancel-superseded runs. It already
+  had `npm ci` from the lockfile, Node from `.nvmrc`, lint, both test suites, the build and the
+  cached mongod binary.
+- `render.yaml` Blueprint: free plan, Singapore, server-only production install, `npm start`,
+  liveness health check, Node 24, generated `JWT_SECRET`, secrets as `sync: false`.
+- The client build now fails when `VITE_API_URL` is missing or not a bare origin; before, it baked
+  `undefined/api/v1` into the bundle without error.
+- Request logs carry the client `ip` (after `TRUST_PROXY`), so the hop count can be confirmed from
+  the Render log without a temporary debug route (SYS-04).
+- docs/deployment.md rewritten: separate `vendorflow_demo` database for the deployment, env tables,
+  ordered manual steps and a 9-step smoke test.
+- **Not deployed.** The developer has to do the account steps; the doc lists them in order.

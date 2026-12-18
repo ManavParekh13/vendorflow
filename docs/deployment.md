@@ -1,33 +1,91 @@
-# Deployment and skeleton smoke test
+# Deployment
 
-Status: **planned, not run.** Creating the Atlas cluster, the Render service and the Vercel
-project, and running this checklist, all need the developer's approval (CLAUDE.md).
+Status: **configuration ready, not deployed.** Creating the Atlas database user, the Render
+service and the Vercel project needs the developer's own accounts, so those steps are manual. Each
+uses a free tier only. Nothing here creates a paid resource. Results go in the table at the end;
+until it has a row, no deployment has been verified.
+
+## What is in the repository
+
+| File                       | Purpose                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render.yaml`              | Render Blueprint for the API: free plan, build and start commands, health check, Node 24, env var names. Secrets are `sync: false` (typed into the dashboard) |
+| `client/vercel.json`       | SPA fallback (deep links), CSP and security headers (audit F-01, F-03)                                                                                        |
+| `.github/workflows/ci.yml` | On every PR and push to `main`: `npm ci` from the lockfile, lint, Prettier check, both test suites, client build. Node from `.nvmrc`; read-only token         |
 
 ## Targets
 
-| Part     | Host                                                           | Root directory  | Build                  | Start          |
-| -------- | -------------------------------------------------------------- | --------------- | ---------------------- | -------------- |
-| API      | Render web service                                             | repository root | `npm ci`               | `npm start`    |
-| Client   | Vercel                                                         | `client`        | `npm run build` (Vite) | static `dist/` |
-| Database | MongoDB Atlas (replica set; the free M0 tier is a replica set) |                 |                        |                |
+| Part     | Host                      | Root directory  | Build                                  | Start / output             |
+| -------- | ------------------------- | --------------- | -------------------------------------- | -------------------------- |
+| API      | Render web service (free) | repository root | `npm ci --workspace server --omit=dev` | `npm start`                |
+| Client   | Vercel (Hobby)            | `client`        | `npm run build` (Vite)                 | `dist/`                    |
+| Database | MongoDB Atlas M0 (free)   |                 | replica set by default                 | database `vendorflow_demo` |
 
-Node version: from `.nvmrc` (24). On Render, set `NODE_VERSION=24` if `.nvmrc` is not picked up.
+The API build installs only the server workspace's production dependencies (129 packages; checked
+in a clean clone). bcrypt ships a `linux-x64` prebuilt binary, so no compiler is needed.
+
+## Databases: keep development and the deployed demo apart
+
+| Database          | Used by                                 | Seeded how                                                              |
+| ----------------- | --------------------------------------- | ----------------------------------------------------------------------- |
+| `vendorflow_dev`  | local development (`server/.env`)       | `npm run seed -- --confirm` from the developer's machine                |
+| `vendorflow_demo` | the deployed API (Render `MONGODB_URI`) | once, from the developer's machine, with `SEED_DB_NAME=vendorflow_demo` |
+
+The seed refuses `NODE_ENV=production`, needs `--confirm`, and refuses unless the connected database
+name equals `SEED_DB_NAME` (docs/seed.md). The Render service never runs the seed. Use a separate
+Atlas database user for Render with `readWrite` on `vendorflow_demo` only.
 
 ## Environment
 
-**Render (API):** `NODE_ENV=production`, `MONGODB_URI` (Atlas SRV string with a database name),
-`JWT_SECRET` (`openssl rand -base64 48`), `CORS_ORIGINS=https://<vercel-domain>`,
-`TRUST_PROXY=<hop count, confirmed in step 4>`, `REGISTRATION_ENABLED=false`, `LOG_LEVEL=info`.
-Health check path: `/api/v1/health` (liveness). Use `/api/v1/ready` (readiness) for uptime
-monitoring and alerts. See "Which probe" below.
+**Render (API)**
 
-**Vercel (client):** `VITE_API_URL=https://<render-service>.onrender.com` (no trailing slash).
-`client/vercel.json` serves the CSP and the SPA fallback. Its `connect-src` names
-`https://vendorflow-api.onrender.com`: if the Render service gets another name, change that host to
-the real one in the same commit as `VITE_API_URL`, or every API call is blocked by the browser.
+| Variable               | Value                                                                                   | Notes                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `NODE_VERSION`         | `24`                                                                                    | set by `render.yaml`                                   |
+| `NODE_ENV`             | `production`                                                                            | set by `render.yaml`                                   |
+| `MONGODB_URI`          | `mongodb+srv://<user>:<password>@<cluster>/vendorflow_demo?retryWrites=true&w=majority` | secret; the database name in the path is required      |
+| `JWT_SECRET`           | generated by Render (`generateValue`)                                                   | at least 32 characters; never shown or committed       |
+| `CORS_ORIGINS`         | `https://<vercel-project>.vercel.app`                                                   | exact origin, no trailing slash; comma-separate extras |
+| `TRUST_PROXY`          | `1` to start, then confirm (smoke step 6)                                               | a hop count, never `true`                              |
+| `REGISTRATION_ENABLED` | `false`                                                                                 | set by `render.yaml`                                   |
+| `LOG_LEVEL`            | `info`                                                                                  | set by `render.yaml`                                   |
 
-**Atlas:** a database user with access to the VendorFlow database only. Network access: Render's
-outbound IPs if the plan provides them, otherwise `0.0.0.0/0` (record this as a known limitation).
+Health check path: `/api/v1/health` (liveness). Use `/api/v1/ready` (readiness) for monitoring. See
+"Which probe" below.
+
+**Vercel (client)**
+
+| Variable       | Value                                 | Notes                                                             |
+| -------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `VITE_API_URL` | `https://vendorflow-api.onrender.com` | origin only, no path or trailing slash; the build fails otherwise |
+
+`client/vercel.json`'s CSP `connect-src` names `https://vendorflow-api.onrender.com`. If Render gives
+the service another URL, change that host and `VITE_API_URL` together, or the browser blocks every
+API call.
+
+## Steps (developer, in this order)
+
+1. **Atlas**
+   1. In the existing free cluster, create database user `vendorflow-render` with
+      `readWrite@vendorflow_demo` only. Generate a strong password; keep it out of chat and files.
+   2. Network access: the free Render plan has no fixed outbound IPs, so add `0.0.0.0/0` (record as
+      a known limitation; access still needs the user and password).
+   3. Copy the SRV string and put `/vendorflow_demo` before the `?`.
+2. **Seed the demo database** (from your machine, not Render). In a shell, without editing
+   `server/.env`: set `NODE_ENV=development`, `MONGODB_URI=<the demo SRV string>`,
+   `SEED_DB_NAME=vendorflow_demo` and the four `SEED_*_PASSWORD` values, then run
+   `npm run seed -- --confirm`. Keep the admin password private.
+3. **Render**: New → Blueprint → select this repository → Render reads `render.yaml`. Enter
+   `MONGODB_URI`, `CORS_ORIGINS` (use the Vercel URL from step 4; you can edit it afterwards) and
+   `TRUST_PROXY=1`. Check that the plan shows **Free**, then apply. Note the service URL.
+4. **Vercel**: Add New → Project → import this repository. Root Directory `client`; Framework
+   Preset Vite (build `npm run build`, output `dist`); keep "Include files outside the root
+   directory" on (the lockfile is at the repository root). Add `VITE_API_URL`. Deploy and note the
+   production URL.
+5. If the Vercel URL differs from what you entered in `CORS_ORIGINS`, update it on Render (this
+   redeploys). If the Render URL differs from `https://vendorflow-api.onrender.com`, change
+   `client/vercel.json` and `VITE_API_URL` through a normal PR.
+6. Run the smoke test below and record the results.
 
 ## Which probe
 
@@ -44,23 +102,31 @@ deploy with a bad `MONGODB_URI` is still blocked, because `server.js` exits befo
 cannot connect or the DB is not a replica set. `/ready` is what tells a person or a monitor that
 users are affected right now.
 
-## Smoke-test checklist (skeleton, Phase 1)
+## Smoke test (after every deployment)
 
 1. **API and DB:** `curl https://<render>/api/v1/health` returns 200 with
-   `{"status":"ok","db":"up","registrationEnabled":false}`, and `curl -i https://<render>/api/v1/ready`
-   returns 200 with `{"status":"ready"}`. That shows the Atlas connection, the replica-set startup
-   check and a live DB ping all passed.
+   `{"status":"ok","db":"up","registrationEnabled":false}`; `curl -i https://<render>/api/v1/ready`
+   returns 200 `{"status":"ready"}`.
 2. **Startup guard:** the Render log shows `server listening` and no `CONFIG_ERROR`.
-3. **Client build:** the Vercel deployment succeeds; opening the site shows
-   "API: ok (database up)".
-4. **CORS:** the request from step 3 succeeds in the browser (no CORS error in the console).
+3. **Client and SPA routing:** the Vercel URL shows the sign-in page; opening
+   `https://<vercel>/purchase-orders` directly (or reloading any page) also loads the app.
+4. **Headers:** `curl -I https://<vercel>/` shows `content-security-policy`, `x-content-type-options:
+nosniff` and `x-frame-options: DENY`. The browser console shows no CSP violations while you use
+   the app.
+5. **CORS:** sign-in works in the browser (no CORS error).
    `curl -H "Origin: https://evil.example" -I https://<render>/api/v1/health` has no
    `access-control-allow-origin` header.
-5. **`TRUST_PROXY`:** temporarily log `req.ip` on one request (or use a one-off debug route that
-   is removed afterwards) and compare it with the caller's public IP. With the right hop count
-   they match. With `false` you see Render's proxy address. Record the confirmed value here.
-6. **Cold start:** after 15+ minutes idle, time the first `/health` request. The free Render
-   tier sleeps, so this is the cold-start delay to document in the README.
+6. **`TRUST_PROXY`:** sign in once, then find that request in the Render log. Its `ip` field must
+   be your public IP (compare with any "what is my IP" page). If it shows a private or Render
+   address, raise the hop count by one and repeat. Record the confirmed value.
+7. **Full workflow** (as the demo officer and approver): create a vendor and a product, create a
+   PO, submit, approve as the approver, order, receive part then the rest; inventory stock rises
+   by the ordered quantity; the dashboard figures change accordingly; the activity page lists
+   each step.
+8. **Roles:** as the approver, `/purchase-orders/new` shows the 403 page; the officer has no Users
+   link.
+9. **Cold start:** after 15+ minutes idle, time the first `/api/v1/health` request. The sign-in
+   page shows a "connecting" notice meanwhile. Record the delay for the README.
 
 ## Results
 
