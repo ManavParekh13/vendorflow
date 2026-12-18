@@ -165,7 +165,7 @@ On every protected request the user is loaded from the DB. If the user is missin
   that the demo is shared: data is synthetic, visible to and editable by every visitor, and may
   be reseeded.
 
-## 7. API (`/api/v1`): 35 endpoints
+## 7. API (`/api/v1`): 36 endpoints
 
 The PDF's 33, plus `POST /users` (D-04) and `PATCH /products/:id/restore` (D-11).
 
@@ -195,10 +195,11 @@ The PDF's 33, plus `POST /users` (D-04) and `PATCH /products/:id/restore` (D-11)
 | | | POST …/:id/approve · /reject | §5 | reject requires `reason` |
 | | | POST …/:id/order | ADMIN, OFFICER | rechecks eligibility |
 | | | POST …/:id/receive | ADMIN, OFFICER | requires `idempotencyKey` |
-| System | 4 | GET /dashboard/summary · /procurement-trends | any | §9a |
+| System | 5 | GET /dashboard/summary · /procurement-trends | any | §9a |
 | | | GET /activity-logs | any | paginated, newest first; filters entityType, entityId, actorId, action |
-| | | GET /health | public | `{ status, db, registrationEnabled }` |
-| **Total** | **35** | | | |
+| | | GET /health | public | Liveness: always 200 while the process runs; `{ status: 'ok' \| 'degraded', db: 'up' \| 'down', registrationEnabled }` |
+| | | GET /ready | public | Readiness: 200 `{ status: 'ready' }` when a DB ping succeeds, otherwise 503 `SERVICE_UNAVAILABLE` |
+| **Total** | **36** | | | |
 
 Pagination: `page` 1–10,000 (default 1); `limit` 1–100 (default 20). Response
 `data: { items, page, limit, total }`. Sort is allowlisted per resource. Repeat archive or restore
@@ -218,6 +219,7 @@ gives 409 `INVALID_STATE`.
 | 422 | Valid shape but breaks a data-dependent business rule | `VENDOR_ARCHIVED`, `PRODUCT_INVALID`, `OVER_RECEIPT`, `AMOUNT_OUT_OF_RANGE`, `INVALID_DELIVERY_DATE` |
 | 429 | Rate limited | `RATE_LIMITED` |
 | 500 | Unexpected | `INTERNAL_ERROR` (no stack trace or internals in production) |
+| 503 | Database unavailable (`GET /ready` only) | `SERVICE_UNAVAILABLE` |
 
 ## 9. Input limits (D-22)
 

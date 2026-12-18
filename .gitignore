@@ -24,6 +24,7 @@ Thumbs.db
 # Local planning PDFs
 VendorFlow_Engineering_Specification.pdf
 VendorFlow_Claude_Code_Prompts.pdf
-
+# Local Claude Code instructions
+CLAUDE.md
 # Local AI configuration
 .claude/settings.local.json

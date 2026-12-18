@@ -33,7 +33,7 @@ several closely related assertions (for example, all the invalid-state requests 
 
 | ID | T | Scenario | Expect |
 |---|---|---|---|
-| SYS-01 | I | `GET /api/v1/health`; unknown route | 200 `{status, db, registrationEnabled}`; 404 error envelope |
+| SYS-01 | I | `GET /api/v1/health` and `GET /api/v1/ready` with the DB connected and disconnected; unknown route | health always 200 (`db: down`, `status: degraded` when disconnected); ready 200 when connected, 503 `SERVICE_UNAVAILABLE` when disconnected; 404 error envelope |
 | SYS-02 | U/I | Startup check against a DB without a replica set (standalone memory server or a stubbed `hello`) | throws `CONFIG_ERROR` with a clear message; the server does not listen |
 | SYS-03 | U | Env validation: missing, short or placeholder `JWT_SECRET`; `TRUST_PROXY=true`; missing `CORS_ORIGINS` | each rejected with a named error |
 
@@ -218,7 +218,8 @@ date, and pass/fail counts copied from the output.
 
 | Date | Command | Result | Notes |
 |---|---|---|---|
-| _not yet run_ | | | |
+| 2026-12-18 | `npm test` (Vitest 5.1.2, MongoDB 8.3.16 replica set) | 4 files, 18 tests passed, 0 failed | SYS-01 (5 tests), SYS-02 (3), SYS-03 (8), plus 2 `runInTransaction` harness checks that are not among the 79 IDs |
+| 2026-12-18 | `npm test` after adding `GET /ready` | 4 files, 20 tests passed, 0 failed | SYS-01 now 7 tests: ready 200 when connected; with the DB disconnected, ready 503 `SERVICE_UNAVAILABLE` and health 200 `degraded` |
 
 ## 5. Manual QA checklist (browser)
 
