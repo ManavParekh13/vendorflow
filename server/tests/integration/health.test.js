@@ -77,3 +77,22 @@ describe('SYS-01 health, readiness and unknown routes', () => {
     expect(bad.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('SYS-04 client address in request logs', () => {
+  it('logs the forwarded client IP only when TRUST_PROXY trusts the hop', async () => {
+    const { pino } = await import('pino');
+    const { loggerOptions } = await import('../../src/config/logger.js');
+    const ipFor = async (trustProxy) => {
+      const lines = [];
+      const logger = pino(
+        { ...loggerOptions, level: 'info' },
+        { write: (line) => lines.push(JSON.parse(line)) },
+      );
+      const logged = createApp(loadEnv({ ...validEnv, TRUST_PROXY: trustProxy }), { logger });
+      await request(logged).get('/api/v1/health').set('X-Forwarded-For', '203.0.113.7');
+      return lines.find((l) => l.req?.url === '/api/v1/health').ip;
+    };
+    expect(await ipFor('1')).toBe('203.0.113.7');
+    expect(await ipFor('false')).not.toBe('203.0.113.7');
+  });
+});

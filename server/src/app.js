@@ -11,7 +11,8 @@ export function createApp(env, { logger = defaultLogger } = {}) {
   app.locals.env = env;
   app.set('trust proxy', env.TRUST_PROXY);
 
-  app.use(pinoHttp({ logger }));
+  // `ip` is the client address after TRUST_PROXY; the deploy smoke test compares it with the caller.
+  app.use(pinoHttp({ logger, customProps: (req) => ({ ip: req.ip }) }));
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGINS }));
   app.use(express.json({ limit: '100kb' }));
