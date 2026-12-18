@@ -18,3 +18,10 @@ export async function paginate(
   const [items, total] = await Promise.all([query, Model.countDocuments(filter)]);
   return { items, page, limit, total };
 }
+
+// "-name" -> { name: -1, _id: -1 }; the _id tiebreak keeps pages stable.
+export const parseSort = (sort) => {
+  const desc = sort.startsWith('-');
+  const field = desc ? sort.slice(1) : sort;
+  return { [field]: desc ? -1 : 1, _id: desc ? -1 : 1 };
+};
