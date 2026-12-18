@@ -18,8 +18,8 @@ from the first phase that is not **Merged**. Results are copied from actual runs
 | 10     | Comprehensive testing          | Merged      | 157/157 | #10                  | pass | `9a40f3f` |
 | 11     | Security and code quality      | Merged      | 160/160 | #11                  | pass | `3a28881` |
 | 12     | CI/CD and deployment           | Merged      | 161/161 | #12                  | pass | `49a15bc` |
-| 13     | Documentation                  | In progress | 162/162 | —                    | —    | —         |
-| 14     | Final review                   | Not started |         |                      |      |           |
+| 13     | Documentation                  | Merged      | 162/162 | #13                  | pass | `a24f032` |
+| 14     | Final review                   | In progress | 162/162 | —                    | —    | —         |
 
 ## Environment facts (checked 2026-12-18)
 
@@ -195,3 +195,12 @@ from the first phase that is not **Merged**. Results are copied from actual runs
   receiving re-checking vendor eligibility). Both were checked against `poPolicy.js` and RCV-13,
   and corrected before commit.
 - README followed from a fresh clone: install, tests, build and lint pass.
+
+### Phase 14 · Final review
+
+- Checks on `main` (`a24f032`): lint, Prettier, tests (135 server, 27 client) and build pass.
+- Full-history scan: no secrets, env files, CLAUDE.md, PDFs or `.claude/` files ever committed.
+- GitHub: PRs #1–#13 merged after green CI, feature branches kept, `delete_branch_on_merge` false.
+- Added `docs/PROJECT_INTERVIEW_GUIDE.md` (function references checked against the code) and
+  `docs/FINAL_SUBMISSION_REPORT.md` (provisional score 74/95, blockers, checklist).
+- **Not submission-ready:** Code0 activities, deployment and README placeholders are developer actions.
