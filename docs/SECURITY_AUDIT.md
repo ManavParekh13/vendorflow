@@ -2,8 +2,8 @@
 
 Performed by Claude Code on 2026-12-18 against SPECIFICATION.md (§2 security, §6 auth, §7 API, §11
 decisions) and BUSINESS_RULES.md. Written **before** any fix; the status column was updated when each
-fix landed. An independent Code0 review (docs/CODE0_REMAINING_ACTIVITIES.md, activities 1 and 4) is
-still a developer action and may find more.
+fix landed. A later independent Code0 test-gap and code-quality review (Code0 activity 4 in
+AI_DEVELOPMENT.md) found further issues; they and their fixes are recorded there.
 
 ## Method
 
