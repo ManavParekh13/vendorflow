@@ -291,6 +291,14 @@ against the code before it was accepted. Details, prompts and evidence are in
    each step. It found no difference from the specification or business rules. Its notes (the
    vendor document is also written by the eligibility lock; action responses return plain ids) were
    checked in the code and accepted as intended.
+4. **Test-gap analysis and code-quality review.** No planned test ID was missing, but Code0 found
+   tests weaker than the plan. One was hollow: the PO-17 receive step asserted only the machine
+   clock. The overflow test did not prove rollback, and the product-archive audit was never asserted.
+   It also found code issues: the transition table's target statuses were unused, an oversized body
+   returned 413 with a code §8 reserves for 400, and the ₹50,000 limit message was typed by hand.
+   All six were fixed. The body-size fix was proven with a test that failed first (CODE0-03).
+   Duplication findings (pagination, `ensureCounter`, two status-change paths) were recorded and
+   left as future improvements.
 
 ## Known limitations
 
@@ -313,6 +321,8 @@ against the code before it was accepted. Details, prompts and evidence are in
 - A shared rate-limit store (Redis) for multiple instances.
 - End-to-end browser tests in CI (Playwright) and visual regression checks.
 - Email notifications for pending approvals.
+- Remove duplication found by Code0: one status-change-and-audit path, the shared `paginate()`
+  for every list, and a single `ensureCounter`.
 
 ## Project documents
 
