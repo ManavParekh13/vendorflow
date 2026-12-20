@@ -212,3 +212,44 @@ describe('audit findings (docs/SECURITY_AUDIT.md)', () => {
     expect((await ActivityLog.findOne().lean()).metadata.email).toBe('ria@test.example');
   });
 });
+
+describe('Code0 findings (AI_DEVELOPMENT.md, activity 2)', () => {
+  const upper = (doc) => String(doc._id).toUpperCase();
+
+  it('CODE0-01 an uppercase product id works on create and receive like the lowercase one', async () => {
+    const { officer, vendor, paper } = await procurementSetup();
+    const approver = await createUser({ role: 'APPROVER' });
+    const created = await api(app, officer).post(PO, {
+      vendorId: upper(vendor),
+      items: [{ productId: upper(paper), orderedQuantity: 4 }],
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data._id;
+    expect(created.body.data.items[0].productId).toBe(String(paper._id));
+    for (const [user, action] of [
+      [officer, 'submit'],
+      [approver, 'approve'],
+      [officer, 'order'],
+    ]) {
+      expect((await api(app, user).post(`${PO}/${id.toUpperCase()}/${action}`)).status).toBe(200);
+    }
+    const received = await api(app, officer).post(`${PO}/${id}/receive`, {
+      idempotencyKey: randomUUID(),
+      lines: [{ productId: upper(paper), quantity: 4 }],
+    });
+    expect(received.status).toBe(200);
+    expect((await Product.findById(paper._id)).stockQuantity).toBe(25 + 4);
+  });
+
+  it('CODE0-02 the same product in two letter cases is a duplicate line (400)', async () => {
+    const { officer, vendor, paper } = await procurementSetup();
+    const res = await api(app, officer).post(PO, {
+      vendorId: String(vendor._id),
+      items: [
+        { productId: String(paper._id), orderedQuantity: 1 },
+        { productId: upper(paper), orderedQuantity: 1 },
+      ],
+    });
+    expect(res.status).toBe(400);
+  });
+});

@@ -4,7 +4,9 @@ import { LIMITS } from '../constants/limits.js';
 
 export const objectId = z
   .string()
-  .refine((v) => mongoose.isObjectIdOrHexString(v) && /^[a-f\d]{24}$/i.test(v), 'invalid id');
+  .refine((v) => mongoose.isObjectIdOrHexString(v) && /^[a-f\d]{24}$/i.test(v), 'invalid id')
+  // Services compare ids as lowercase strings; an uppercase id caused a 500 (Code0 activity 2).
+  .transform((v) => v.toLowerCase());
 
 export const idParams = z.strictObject({ id: objectId });
 

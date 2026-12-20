@@ -267,9 +267,30 @@ Claude Code wrote most of the code under the developer's direction, phase by pha
 phase reviewed, tested and merged through a pull request with CI. How AI was used, what was
 checked by hand, and what was changed as a result: [AI_DEVELOPMENT.md](AI_DEVELOPMENT.md).
 
-**Code0 reviews:** _[to be completed by the author with their own Code0 sessions: 3–5 activities,
-each with the prompt, findings, the decision taken, how it was verified independently, and the
-outcome. Prompts are prepared in [docs/CODE0_REMAINING_ACTIVITIES.md](docs/CODE0_REMAINING_ACTIVITIES.md).]_
+### Code0
+
+I used Code0 (the `frigga.code0` VS Code extension) as an independent reviewer of the plan and
+the code. Claude Code wrote most of the code, so a second tool checked it. Every finding was checked
+against the code before it was accepted. Details, prompts and evidence are in
+[AI_DEVELOPMENT.md](AI_DEVELOPMENT.md#code0-activities).
+
+1. **Architecture review of the planning documents (before any code).** Code0 found architectural
+   inconsistencies, authentication risks, transaction and concurrency risks, and missing tests.
+   They became review items CR-01 to CR-28 in `SPECIFICATION.md` §12, including three corrections
+   to the plan (CR-17, CR-22, CR-25).
+2. **Transaction and purchase-order concurrency review.** Code0 confirmed that sessions,
+   conditional status transitions, version checks, idempotent receiving and integer-paise money
+   hold. It found two real defects:
+   - An uppercase product id passed validation but caused a 500, because the services compare ids
+     as lowercase strings. It was reproduced with two failing tests first (CODE0-01, CODE0-02), then
+     fixed by normalizing ids in the shared validator.
+   - The IST year was read twice when creating a PO, a race at midnight on 31 December. Fixed by
+     reading it once.
+3. **End-to-end trace of one purchase order** (create, submit, approve, order, two receipts).
+   Code0 named the route, middleware, validator, service, documents written and response shape for
+   each step. It found no difference from the specification or business rules. Its notes (the
+   vendor document is also written by the eligibility lock; action responses return plain ids) were
+   checked in the code and accepted as intended.
 
 ## Known limitations
 
