@@ -22,7 +22,7 @@ function assertCanDecide(actor, po, action) {
   if (actor.role === 'PROCUREMENT_OFFICER' && po.totalPaise >= APPROVAL_THRESHOLD_PAISE) {
     throw forbidden(
       'APPROVAL_LIMIT_EXCEEDED',
-      'Orders of ₹50,000 or more need an approver or admin',
+      `Orders of ₹${(APPROVAL_THRESHOLD_PAISE / 100).toLocaleString('en-IN')} or more need an approver or admin`,
     );
   }
   if (!['ADMIN', 'APPROVER', 'PROCUREMENT_OFFICER'].includes(actor.role)) throw forbidden();
@@ -30,15 +30,15 @@ function assertCanDecide(actor, po, action) {
 
 const VERBS = { approve: 'PO_APPROVED', reject: 'PO_REJECTED', order: 'PO_ORDERED' };
 
-async function applyTransition(session, actor, po, action, to, extra, metadata) {
-  const updated = await transition(session, po, action, to, extra);
+async function applyTransition(session, actor, po, action, extra, metadata) {
+  const updated = await transition(session, po, action, extra);
   if (!updated) throw conflict('INVALID_TRANSITION', `Cannot ${action} this purchase order now`);
   await logActivity(session, {
     actorId: actor._id,
     action: VERBS[action],
     entityType: 'PurchaseOrder',
     entityId: po._id,
-    metadata: { poNumber: po.poNumber, from: po.status, to, ...metadata },
+    metadata: { poNumber: po.poNumber, from: po.status, to: updated.status, ...metadata },
   });
   return updated.toJSON();
 }
@@ -47,7 +47,7 @@ export const approvePurchaseOrder = (actor, id) =>
   runInTransaction(async (session) => {
     const po = await loadPo(session, id);
     assertCanDecide(actor, po, 'approve');
-    return applyTransition(session, actor, po, 'approve', 'APPROVED', {
+    return applyTransition(session, actor, po, 'approve', {
       approvedBy: actor._id,
       approvedAt: new Date(),
     });
@@ -62,7 +62,6 @@ export const rejectPurchaseOrder = (actor, id, reason) =>
       actor,
       po,
       'reject',
-      'REJECTED',
       { rejectedBy: actor._id, rejectedAt: new Date(), rejectionReason: reason },
       { reason },
     );
@@ -78,7 +77,7 @@ export const orderPurchaseOrder = (actor, id) =>
       po.vendorId,
       po.items.map((i) => i.productId),
     );
-    return applyTransition(session, actor, po, 'order', 'ORDERED', {
+    return applyTransition(session, actor, po, 'order', {
       orderedBy: actor._id,
       orderedAt: new Date(),
     });
