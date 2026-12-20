@@ -6,9 +6,9 @@ arrives, and an audit trail of every change.
 
 Built with the MERN stack for the Frigga Cloud Labs Software Developer Intern assessment.
 
-> **Live demo:** _[deployment URL — to be added after deployment]_ · API: _[Render URL — to be added]_
-> The demo is shared, uses synthetic data only, and may be reset. The free API host sleeps when
-> idle, so the first request can take up to a minute (the sign-in page shows "connecting").
+> **Demo:** VendorFlow runs locally (see [Local setup](#local-setup)); the
+> [screenshots](#screenshots) show it with the synthetic demo seed. It is not hosted publicly.
+> Deployment configuration for Render and Vercel is ready in [docs/deployment.md](docs/deployment.md).
 
 ## Contents
 
@@ -47,21 +47,48 @@ gives the team one system:
 
 ## Demo accounts
 
-| Role                | Email                         | Password                                    |
-| ------------------- | ----------------------------- | ------------------------------------------- |
-| Procurement officer | `officer@vendorflow.example`  | _[set when the demo database is seeded]_    |
-| Procurement officer | `officer2@vendorflow.example` | _[set when the demo database is seeded]_    |
-| Approver            | `approver@vendorflow.example` | _[set when the demo database is seeded]_    |
+`npm run seed -- --confirm` creates these accounts. Each password is the matching
+`SEED_*_PASSWORD` you set in `server/.env` (see [docs/seed.md](docs/seed.md)).
 
-The admin account exists but its credentials are not published. Try this path: sign in as the
+| Role                | Email                         | Password variable         |
+| ------------------- | ----------------------------- | ------------------------- |
+| Admin               | `admin@vendorflow.example`    | `SEED_ADMIN_PASSWORD`     |
+| Procurement officer | `officer@vendorflow.example`  | `SEED_OFFICER_PASSWORD`   |
+| Procurement officer | `officer2@vendorflow.example` | `SEED_OFFICER2_PASSWORD`  |
+| Approver            | `approver@vendorflow.example` | `SEED_APPROVER_PASSWORD`  |
+
+Keep the admin password private on any shared instance. Try this path: sign in as the
 officer, create a purchase order and submit it; sign in as the approver and approve it; back as
 the officer, place the order and receive the goods in two parts; then look at Inventory, the
 Dashboard and Activity.
 
 ## Screenshots
 
-_[Screenshots to be added by the author: dashboard, purchase order detail, receiving dialog,
-approvals queue, mobile view.]_
+Captured from a local run with the demo seed and sample purchase orders in every status.
+
+**Dashboard.** KPIs, POs by status and committed value by month (procurement officer):
+
+![Dashboard](docs/screenshots/dashboard.jpg)
+
+**Purchase orders.** Every order from draft to receipt, with search and filters:
+
+![Purchase order list](docs/screenshots/purchase-orders.jpg)
+
+**Approvals queue.** The approver's view of orders waiting for a decision:
+
+![Approvals queue](docs/screenshots/approvals.jpg)
+
+**Purchase order detail.** Lines with ordered, received and remaining quantities, server-computed totals and the audit timeline:
+
+![Purchase order detail](docs/screenshots/po-detail.jpg)
+
+**Receiving goods.** A partial receipt; stock rises only through receiving:
+
+![Receive goods dialog](docs/screenshots/receive-goods.jpg)
+
+**Inventory.** Stock on hand, with low-stock and archived states:
+
+![Inventory](docs/screenshots/inventory.jpg)
 
 ## Architecture
 
@@ -282,4 +309,4 @@ outcome. Prompts are prepared in [docs/CODE0_REMAINING_ACTIVITIES.md](docs/CODE0
 
 ## License
 
-_[License to be chosen by the author.]_
+[MIT](LICENSE)
