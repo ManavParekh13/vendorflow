@@ -1,4 +1,4 @@
-// Money is integer paise everywhere; rupees exist only here, for display and input (CLAUDE.md).
+// Money is integer paise everywhere; rupees exist only here, for display and input.
 // Parsing works on the digit string, never on floats.
 
 // Digits with no separators, Western grouping (1,250,000) or Indian grouping (12,50,000).

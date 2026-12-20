@@ -233,7 +233,7 @@ Deployment (Render, Vercel, Atlas): [docs/deployment.md](docs/deployment.md).
 
 | Suite  | Files | Tests | Covers                                                                                                                         |
 | ------ | ----- | ----- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Server | 15    | 135   | auth, users, vendors and products, PO engine and state machine, approvals, receiving, concurrency, rollback, dashboard, audit, API docs |
+| Server | 15    | 138   | auth, users, vendors and products, PO engine and state machine, approvals, receiving, concurrency, rollback, dashboard, audit, API docs |
 | Client | 4     | 27    | rupee parsing, PO estimate rounding, permission mirror, IST dates, hosting CSP                                                 |
 
 The server tests run against a real in-memory MongoDB replica set, so transactions, write
@@ -336,7 +336,6 @@ against the code before it was accepted. Details, prompts and evidence are in
 | [docs/architecture.md](docs/architecture.md)               | diagrams and layer responsibilities                          |
 | [docs/deployment.md](docs/deployment.md)                   | deployment steps and smoke test                              |
 | [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)           | audit findings and fixes                                     |
-| [docs/EXECUTION_PROGRESS.md](docs/EXECUTION_PROGRESS.md)   | phase-by-phase progress, PRs and CI results                  |
 
 ## License
 
