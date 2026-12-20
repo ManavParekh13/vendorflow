@@ -49,15 +49,18 @@ gives the team one system:
 
 ## Demo accounts
 
-`npm run seed -- --confirm` creates these accounts. Each password is the matching
-`SEED_*_PASSWORD` you set in `server/.env` (see [docs/seed.md](docs/seed.md)).
+These accounts sign in to the [live demo](https://vendorflow-nine.vercel.app). The passwords are
+public on purpose: the demo holds only synthetic seed data.
 
-| Role                | Email                         | Password variable         |
-| ------------------- | ----------------------------- | ------------------------- |
-| Admin               | `admin@vendorflow.example`    | `SEED_ADMIN_PASSWORD`     |
-| Procurement officer | `officer@vendorflow.example`  | `SEED_OFFICER_PASSWORD`   |
-| Procurement officer | `officer2@vendorflow.example` | `SEED_OFFICER2_PASSWORD`  |
-| Approver            | `approver@vendorflow.example` | `SEED_APPROVER_PASSWORD`  |
+| Role                | Email                         | Live demo password |
+| ------------------- | ----------------------------- | ------------------ |
+| Procurement officer | `officer@vendorflow.example`  | `ESKb-0tqExaBsy91zsbYOCEQ` |
+| Procurement officer | `officer2@vendorflow.example` | `0DA1f1mxsPsM61jqc10UUaWf` |
+| Approver            | `approver@vendorflow.example` | `TBIWqo46BLxp3DFu-t_7jdfv` |
+| Admin               | `admin@vendorflow.example`    | not published      |
+
+For a local copy, `npm run seed -- --confirm` creates the same accounts, each with the matching
+`SEED_*_PASSWORD` you set in `server/.env` (see [docs/seed.md](docs/seed.md)).
 
 Keep the admin password private on any shared instance. Try this path: sign in as the
 officer, create a purchase order and submit it; sign in as the approver and approve it; back as
