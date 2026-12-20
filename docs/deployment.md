@@ -1,6 +1,6 @@
 # Deployment
 
-Status: **configuration ready, not deployed.** Creating the Atlas database user, the Render
+Status: **deployed 2026-12-21** (results at the end). Creating the Atlas database user, the Render
 service and the Vercel project needs the developer's own accounts, so those steps are manual. Each
 uses a free tier only. Nothing here creates a paid resource. Results go in the table at the end;
 until it has a row, no deployment has been verified.
@@ -55,11 +55,11 @@ Health check path: `/api/v1/health` (liveness). Use `/api/v1/ready` (readiness) 
 
 **Vercel (client)**
 
-| Variable       | Value                                 | Notes                                                             |
-| -------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `VITE_API_URL` | `https://vendorflow-api.onrender.com` | origin only, no path or trailing slash; the build fails otherwise |
+| Variable       | Value                                      | Notes                                                             |
+| -------------- | ------------------------------------------ | ----------------------------------------------------------------- |
+| `VITE_API_URL` | `https://vendorflow-api-vu7t.onrender.com` | origin only, no path or trailing slash; the build fails otherwise |
 
-`client/vercel.json`'s CSP `connect-src` names `https://vendorflow-api.onrender.com`. If Render gives
+`client/vercel.json`'s CSP `connect-src` names `https://vendorflow-api-vu7t.onrender.com` (Render added `-vu7t` because `vendorflow-api` was taken). `VITE_API_URL` must be a Vercel "Config" variable, not a "Secret": Vercel refuses `VITE_` secrets because the value ships to the browser. If Render gives
 the service another URL, change that host and `VITE_API_URL` together, or the browser blocks every
 API call.
 
@@ -130,6 +130,9 @@ nosniff` and `x-frame-options: DENY`. The browser console shows no CSP violation
 
 ## Results
 
-| Date          | Step | Result |
-| ------------- | ---- | ------ |
-| _not yet run_ |      |        |
+| Date       | Step | Result                                                                                                                 |
+| ---------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-21 | 1    | `/api/v1/health` 200 `{"status":"ok","db":"up","registrationEnabled":false}`; `/api/v1/ready` 200 `{"status":"ready"}` |
+| 2026-12-21 | 2    | Render log shows requests served; no `CONFIG_ERROR`                                                                    |
+| 2026-12-21 | 5    | `Origin: https://evil.example` gets no `access-control-allow-origin`; the Vercel origin is allowed                     |
+| 2026-12-21 | —    | Demo DB `vendorflow_demo` seeded from the developer's machine: 4 users, 8 vendors, 24 products                         |

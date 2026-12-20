@@ -6,9 +6,11 @@ arrives, and an audit trail of every change.
 
 Built with the MERN stack for the Frigga Cloud Labs Software Developer Intern assessment.
 
-> **Demo:** VendorFlow runs locally (see [Local setup](#local-setup)); the
-> [screenshots](#screenshots) show it with the synthetic demo seed. It is not hosted publicly.
-> Deployment configuration for Render and Vercel is ready in [docs/deployment.md](docs/deployment.md).
+> **Live demo:** <https://vendorflow-nine.vercel.app> (client on Vercel, API on Render's free
+> plan at <https://vendorflow-api-vu7t.onrender.com/api/v1/health>, MongoDB Atlas M0). The free API
+> sleeps when idle, so the first request can take about a minute; the sign-in page shows a
+> "connecting" notice meanwhile. It runs on the synthetic demo seed; see
+> [docs/deployment.md](docs/deployment.md). It also runs locally (see [Local setup](#local-setup)).
 
 ## Contents
 
