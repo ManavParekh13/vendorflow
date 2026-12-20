@@ -7,7 +7,7 @@ export const searchFilter = (q, fields) =>
 export async function paginate(
   Model,
   filter,
-  { page, limit, sort = { createdAt: -1, _id: -1 }, populate },
+  { page, limit, sort = { createdAt: -1, _id: -1 }, populate, select },
 ) {
   let query = Model.find(filter)
     .sort(sort)
@@ -15,6 +15,7 @@ export async function paginate(
     .limit(limit)
     .lean();
   if (populate) query = query.populate(populate);
+  if (select) query = query.select(select);
   const [items, total] = await Promise.all([query, Model.countDocuments(filter)]);
   return { items, page, limit, total };
 }

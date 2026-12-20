@@ -7,3 +7,10 @@ const counterSchema = new mongoose.Schema(
 );
 
 export const Counter = mongoose.model('Counter', counterSchema);
+
+// Create a counter outside any transaction before transactions upsert it: a duplicate-key race
+// inside a transaction is not retried, a write conflict on an existing document is.
+export const ensureCounter = (id) =>
+  Counter.updateOne({ _id: id }, { $setOnInsert: { seq: 0 } }, { upsert: true }).catch((err) => {
+    if (err.code !== 11000) throw err;
+  });

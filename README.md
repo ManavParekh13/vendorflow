@@ -299,6 +299,12 @@ against the code before it was accepted. Details, prompts and evidence are in
    All six were fixed. The body-size fix was proven with a test that failed first (CODE0-03).
    Duplication findings (pagination, `ensureCounter`, two status-change paths) were recorded and
    left as future improvements.
+5. **Refactor written by Code0.** I asked Code0 to remove the duplication it had flagged. It
+   proposed a diff, I approved it, and Code0 applied it: the purchase-order and product lists now
+   use the shared `paginate()` (with a new `select` option), and `ensureCounter` lives once in
+   `models/Counter.js` instead of being copied into two services. Code0 ran lint and the tests;
+   I re-ran lint, format, build and the full suite (server 138, client 27) and checked that every
+   caller still passes a sort.
 
 ## Known limitations
 
@@ -321,8 +327,8 @@ against the code before it was accepted. Details, prompts and evidence are in
 - A shared rate-limit store (Redis) for multiple instances.
 - End-to-end browser tests in CI (Playwright) and visual regression checks.
 - Email notifications for pending approvals.
-- Remove duplication found by Code0: one status-change-and-audit path, the shared `paginate()`
-  for every list, and a single `ensureCounter`.
+- Merge the two status-change-and-audit paths that Code0 flagged (the other duplication it found
+  was removed in activity 5).
 
 ## Project documents
 
