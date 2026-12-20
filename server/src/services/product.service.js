@@ -1,6 +1,6 @@
 import { Product, Vendor } from '../models/index.js';
 import { conflict, notFound } from '../utils/errors.js';
-import { parseSort, searchFilter } from '../utils/query.js';
+import { paginate, parseSort, searchFilter } from '../utils/query.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { logActivity } from './activity.service.js';
 import { lockActiveVendor } from './eligibility.service.js';
@@ -29,16 +29,13 @@ const decorate = (p) => {
 export const activeVendorIds = () => Vendor.distinct('_id', { status: 'ACTIVE' });
 
 async function findPage(filter, { page, limit, sort }) {
-  const [items, total] = await Promise.all([
-    Product.find(filter)
-      .sort(sort)
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate('vendorId', VENDOR_FIELDS)
-      .lean(),
-    Product.countDocuments(filter),
-  ]);
-  return { items: items.map(decorate), page, limit, total };
+  const result = await paginate(Product, filter, {
+    page,
+    limit,
+    sort,
+    populate: { path: 'vendorId', select: VENDOR_FIELDS },
+  });
+  return { ...result, items: result.items.map(decorate) };
 }
 
 export async function listProducts({

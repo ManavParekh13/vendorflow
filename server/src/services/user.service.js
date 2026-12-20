@@ -1,4 +1,4 @@
-import { Counter, User } from '../models/index.js';
+import { Counter, User, ensureCounter } from '../models/index.js';
 import { conflict, forbidden, notFound } from '../utils/errors.js';
 import { hashPassword } from '../utils/password.js';
 import { paginate, searchFilter } from '../utils/query.js';
@@ -37,15 +37,7 @@ async function changeUser(actor, targetId, field, value) {
   if (actor._id.equals(targetId)) {
     throw forbidden('SELF_CHANGE_FORBIDDEN', 'You cannot change your own role or status');
   }
-  // Create the guard outside the transaction: a duplicate-key race on its first upsert inside a
-  // transaction is not retried, whereas a write conflict on an existing document is.
-  await Counter.updateOne(
-    { _id: 'user-admin-guard' },
-    { $setOnInsert: { seq: 0 } },
-    { upsert: true },
-  ).catch((err) => {
-    if (err.code !== 11000) throw err;
-  });
+  await ensureCounter('user-admin-guard');
   return runInTransaction(async (session) => {
     await Counter.findOneAndUpdate(
       { _id: 'user-admin-guard' },

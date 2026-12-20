@@ -1,7 +1,7 @@
-import { Counter, PurchaseOrder } from '../models/index.js';
+import { Counter, PurchaseOrder, ensureCounter } from '../models/index.js';
 import { conflict, forbidden, notFound, unprocessable } from '../utils/errors.js';
 import { calculateTotals, lineAmounts } from '../utils/money.js';
-import { escapeRegex, parseSort } from '../utils/query.js';
+import { escapeRegex, paginate, parseSort } from '../utils/query.js';
 import { istDate, istDayStart, istYear } from '../utils/time.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { logActivity } from './activity.service.js';
@@ -49,18 +49,17 @@ export async function listPurchaseOrders({
     if (createdFrom) filter.createdAt.$gte = istDayStart(createdFrom);
     if (createdTo) filter.createdAt.$lt = new Date(istDayStart(createdTo).getTime() + 86_400_000);
   }
-  const [items, total] = await Promise.all([
-    PurchaseOrder.find(filter)
-      .select('-receipts')
-      .sort(parseSort(sort))
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate('vendorId', 'vendorCode name status')
-      .populate('createdBy', USER_FIELDS)
-      .lean(),
-    PurchaseOrder.countDocuments(filter),
-  ]);
-  return { items: items.map(present), page, limit, total };
+  const result = await paginate(PurchaseOrder, filter, {
+    page,
+    limit,
+    sort: parseSort(sort),
+    select: '-receipts',
+    populate: [
+      { path: 'vendorId', select: 'vendorCode name status' },
+      { path: 'createdBy', select: USER_FIELDS },
+    ],
+  });
+  return { ...result, items: result.items.map(present) };
 }
 
 function assertDeliveryDate(date) {
@@ -96,13 +95,6 @@ async function nextPoNumber(session, year) {
   );
   return `PO-${year}-${String(counter.seq).padStart(6, '0')}`;
 }
-
-// The counter must exist before concurrent transactions upsert it: a duplicate-key race inside a
-// transaction is not retried, a write conflict on an existing document is.
-const ensureCounter = (id) =>
-  Counter.updateOne({ _id: id }, { $setOnInsert: { seq: 0 } }, { upsert: true }).catch((err) => {
-    if (err.code !== 11000) throw err;
-  });
 
 export async function createPurchaseOrder(actor, { vendorId, items, expectedDeliveryDate, notes }) {
   assertDeliveryDate(expectedDeliveryDate);
