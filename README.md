@@ -266,7 +266,46 @@ which also records each run's actual output.
   React's escaping and the absence of third-party scripts reduce that risk. Signing out does not
   revoke an issued token before it expires.
 
-### Developer Ownership and AI Accountability
+## AI-assisted development
+
+### Code0
+
+I used Code0 (the `frigga.code0` VS Code extension) in five development activities. Every finding
+was checked against the code before it was accepted. Details, prompts and evidence are in
+[AI_DEVELOPMENT.md](AI_DEVELOPMENT.md#5-code0-activities).
+
+1. **Architecture review of the planning documents (before any code).** Code0 found architectural
+   inconsistencies, authentication risks, transaction and concurrency risks, and missing tests.
+   They became review items CR-01 to CR-28 in `SPECIFICATION.md` §12, including three corrections
+   to the plan (CR-17, CR-22, CR-25).
+2. **Transaction and purchase-order concurrency review.** Code0 confirmed that sessions,
+   conditional status transitions, version checks, idempotent receiving and integer-paise money
+   hold. It found two real defects:
+   - An uppercase product id passed validation but caused a 500, because the services compare ids
+     as lowercase strings. It was reproduced with two failing tests first (CODE0-01, CODE0-02), then
+     fixed by normalizing ids in the shared validator.
+   - The IST year was read twice when creating a PO, a race at midnight on 31 December. Fixed by
+     reading it once.
+3. **End-to-end trace of one purchase order** (create, submit, approve, order, two receipts).
+   Code0 named the route, middleware, validator, service, documents written and response shape for
+   each step. It found no difference from the specification or business rules. Its notes (the
+   vendor document is also written by the eligibility lock; action responses return plain ids) were
+   checked in the code and accepted as intended.
+4. **Test-gap analysis and code-quality review.** No planned test ID was missing, but Code0 found
+   tests weaker than the plan. One was hollow: the PO-17 receive step asserted only the machine
+   clock. The overflow test did not prove rollback, and the product-archive audit was never asserted.
+   It also found code issues: the transition table's target statuses were unused, an oversized body
+   returned 413 with a code §8 reserves for 400, and the ₹50,000 limit message was typed by hand.
+   All six were fixed. The body-size fix was proven with a test that failed first (CODE0-03).
+   Duplication findings (pagination, `ensureCounter`, two status-change paths) were recorded.
+5. **Refactor written by Code0.** I asked Code0 to remove the duplication it had flagged. It
+   proposed a diff, I approved it, and Code0 applied it: the purchase-order and product lists now
+   use the shared `paginate()` (with a new `select` option), and `ensureCounter` lives once in
+   `models/Counter.js` instead of being copied into two services. Code0 ran lint and the tests;
+   I re-ran lint, format, build and the full suite (server 138, client 27) and checked that every
+   caller still passes a sort.
+
+### Developer ownership and AI accountability
 
 VendorFlow was developed through a developer-directed, AI-assisted engineering workflow rather than autonomous code generation alone.
 
@@ -280,7 +319,7 @@ The developer actively contributed to:
 - Defect analysis, corrective decisions and regression verification.
 - GitHub workflow, documentation and application validation.
 
-Code0 contributed to accelerated implementation, architectural analysis, debugging, code exploration, testing and direct refactoring.
+Code0 contributed to architectural analysis, debugging, code exploration, testing and direct refactoring.
 
 The developer retained ownership of the project's technical direction, acceptance criteria and engineering decisions, with an emphasis on understanding the architecture, business logic and implementation rather than simply accepting AI-generated output.
 

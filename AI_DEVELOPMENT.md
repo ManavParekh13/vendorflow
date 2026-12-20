@@ -452,7 +452,7 @@ VendorFlow followed a structured 15-phase development process.
 | Vitest and Supertest | Automated behavioural and integration testing |
 | ESLint and Prettier | Code-quality and formatting verification |
 
-Claude Code generated most of the initial implementation and automated tests under the approved project requirements. Phases 3–14 were executed through a developer-authorized autonomous workflow with feature branches, pull requests and CI requirements.
+Phases 3–14 were executed through a developer-authorized autonomous workflow with feature branches, pull requests and CI requirements.
 
 Code0 subsequently provided additional analysis, defect identification, workflow validation and direct implementation improvements.
 
