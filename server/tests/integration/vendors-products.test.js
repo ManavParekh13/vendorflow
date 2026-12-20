@@ -256,6 +256,10 @@ describe('products', () => {
     });
     await api.patch(`/api/v1/products/${product._id}`, { name: 'New Name', unitPricePaise: 9_999 });
     expect((await api.patch(`/api/v1/products/${product._id}/archive`)).status).toBe(200);
+    // BR-14: the archive is audited.
+    expect(
+      await ActivityLog.countDocuments({ action: 'PRODUCT_ARCHIVED', entityId: product._id }),
+    ).toBe(1);
     const after = await PurchaseOrder.findById(po._id).lean();
     expect(after.items[0]).toMatchObject({ productName: 'Original Name', unitPricePaise: 5_000 });
     const detail = await api.get(`/api/v1/products/${product._id}`);
