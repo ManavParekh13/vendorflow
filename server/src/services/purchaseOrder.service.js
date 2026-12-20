@@ -88,8 +88,7 @@ function buildLines(items, products) {
 }
 
 // PO-<IST year>-<6-digit sequence>; the increment rolls back with an aborted create (CR-19).
-async function nextPoNumber(session) {
-  const year = istYear();
+async function nextPoNumber(session, year) {
   const counter = await Counter.findOneAndUpdate(
     { _id: `po-${year}` },
     { $inc: { seq: 1 } },
@@ -107,7 +106,9 @@ const ensureCounter = (id) =>
 
 export async function createPurchaseOrder(actor, { vendorId, items, expectedDeliveryDate, notes }) {
   assertDeliveryDate(expectedDeliveryDate);
-  await ensureCounter(`po-${istYear()}`);
+  // One year for both steps, so a create spanning IST midnight uses the counter it ensured.
+  const year = istYear();
+  await ensureCounter(`po-${year}`);
   return runInTransaction(async (session) => {
     const { products } = await lockEligibleVendorAndProducts(
       session,
@@ -118,7 +119,7 @@ export async function createPurchaseOrder(actor, { vendorId, items, expectedDeli
     const [po] = await PurchaseOrder.create(
       [
         {
-          poNumber: await nextPoNumber(session),
+          poNumber: await nextPoNumber(session, year),
           vendorId,
           items: lines,
           ...calculateTotals(lines),
