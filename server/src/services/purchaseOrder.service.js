@@ -6,7 +6,7 @@ import { istDate, istDayStart, istYear } from '../utils/time.js';
 import { runInTransaction } from '../utils/transaction.js';
 import { logActivity } from './activity.service.js';
 import { lockEligibleVendorAndProducts } from './eligibility.service.js';
-import { assertTransition } from './poPolicy.js';
+import { TRANSITIONS, assertTransition } from './poPolicy.js';
 
 const USER_FIELDS = 'name role';
 const USER_REFS = ['createdBy', 'approvedBy', 'rejectedBy', 'orderedBy', 'receipts.receivedBy'];
@@ -195,14 +195,15 @@ export async function updatePurchaseOrder(
 
 // Conditional write on the expected status: a concurrent transition hits a write conflict and,
 // on retry, fails the status check (CR-17).
-export const transition = (session, po, action, to, extra = {}) =>
+// The target status comes from the single transition table, never from the caller.
+export const transition = (session, po, action, extra = {}) =>
   PurchaseOrder.findOneAndUpdate(
     { _id: po._id, status: po.status },
-    { $set: { status: to, ...extra } },
+    { $set: { status: TRANSITIONS[action].to, ...extra } },
     { session, returnDocument: 'after' },
   );
 
-async function draftTransition(actor, id, action, to, verb) {
+async function draftTransition(actor, id, action, verb) {
   return runInTransaction(async (session) => {
     const po = await loadOwnedDraftAction(session, actor, id, action);
     // Submission re-checks eligibility; it never re-prices the snapshot (D-13, D-14).
@@ -213,20 +214,20 @@ async function draftTransition(actor, id, action, to, verb) {
         po.items.map((i) => i.productId),
       );
     }
-    const updated = await transition(session, po, action, to);
+    const updated = await transition(session, po, action);
     if (!updated) throw conflict('INVALID_TRANSITION', `Cannot ${action} this purchase order now`);
     await logActivity(session, {
       actorId: actor._id,
       action: verb,
       entityType: 'PurchaseOrder',
       entityId: po._id,
-      metadata: { poNumber: po.poNumber, from: po.status, to },
+      metadata: { poNumber: po.poNumber, from: po.status, to: updated.status },
     });
     return updated.toJSON();
   });
 }
 
 export const submitPurchaseOrder = (actor, id) =>
-  draftTransition(actor, id, 'submit', 'PENDING_APPROVAL', 'PO_SUBMITTED');
+  draftTransition(actor, id, 'submit', 'PO_SUBMITTED');
 export const cancelPurchaseOrder = (actor, id) =>
-  draftTransition(actor, id, 'cancel', 'CANCELLED', 'PO_CANCELLED');
+  draftTransition(actor, id, 'cancel', 'PO_CANCELLED');

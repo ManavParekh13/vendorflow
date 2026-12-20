@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ActivityLog, Product, PurchaseOrder, Vendor } from '../../src/models/index.js';
-import { istDate } from '../../src/utils/time.js';
 import { createUser, makeApp } from '../fixtures/factories.js';
 import { api, draftBody, procurementSetup } from '../fixtures/procurement.js';
 
@@ -63,6 +63,7 @@ describe('approval policy', () => {
       const res = await api(app, other).post(`${PO}/${id}/${action}`, body);
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('APPROVAL_LIMIT_EXCEEDED');
+      expect(res.body.error.message).toContain('₹50,000');
     }
     const approver = await createUser({ role: 'APPROVER' });
     expect((await api(app, approver).post(`${PO}/${id}/approve`)).status).toBe(200);
@@ -389,10 +390,18 @@ describe('receiving', () => {
   it('PO-17 (receive step) a passed delivery date does not block receiving', async () => {
     const { officer, vendor, paper } = await procurementSetup();
     const id = await ordered(officer, vendor, [[paper, 2]]);
-    await PurchaseOrder.updateOne({ _id: id }, { expectedDeliveryDate: new Date('2020-01-01') });
+    // Stored in the field's own YYYY-MM-DD format, as the API writes it.
+    await PurchaseOrder.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      { $set: { expectedDeliveryDate: '2020-01-01' } },
+    );
     const res = await api(app, officer).post(`${PO}/${id}/receive`, receipt([[paper, 2]]));
     expect(res.status).toBe(200);
-    expect(istDate(new Date()) > '2020-01-01').toBe(true);
+    expect(res.body.data.purchaseOrder).toMatchObject({
+      expectedDeliveryDate: '2020-01-01',
+      status: 'RECEIVED',
+    });
+    expect(await stockOf(paper)).toBe(25 + 2);
   });
 
   it('stock overflow is refused and rolled back', async () => {
@@ -405,6 +414,11 @@ describe('receiving', () => {
     const res = await api(app, officer).post(`${PO}/${id}/receive`, receipt([[paper, 2]]));
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe('AMOUNT_OUT_OF_RANGE');
-    expect((await PurchaseOrder.findById(id)).items[0].receivedQuantity).toBe(0);
+    const po = await PurchaseOrder.findById(id);
+    expect(po.items[0].receivedQuantity).toBe(0);
+    expect(po.receipts).toHaveLength(0);
+    expect(po.status).toBe('ORDERED');
+    expect(await stockOf(paper)).toBe(Number.MAX_SAFE_INTEGER - 1);
+    expect(await ActivityLog.countDocuments({ action: 'PO_RECEIVED', entityId: id })).toBe(0);
   });
 });

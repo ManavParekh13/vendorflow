@@ -241,6 +241,15 @@ describe('Code0 findings (AI_DEVELOPMENT.md, activity 2)', () => {
     expect((await Product.findById(paper._id)).stockQuantity).toBe(25 + 4);
   });
 
+  it('CODE0-03 an oversized JSON body is a 400 VALIDATION_ERROR (SPECIFICATION.md §8)', async () => {
+    const res = await request(app)
+      .post(`${V1}/vendors`)
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ name: 'x'.repeat(200 * 1024) }));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('CODE0-02 the same product in two letter cases is a duplicate line (400)', async () => {
     const { officer, vendor, paper } = await procurementSetup();
     const res = await api(app, officer).post(PO, {
