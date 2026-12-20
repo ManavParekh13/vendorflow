@@ -22,7 +22,7 @@ const columns = [
       </Link>
     ),
   },
-  { key: 'vendor', header: 'Vendor', cell: (po) => po.vendorId?.name ?? '—' },
+  { key: 'vendor', header: 'Vendor', cell: (po) => po.vendor?.name ?? '—' },
   { key: 'status', header: 'Status', cell: (po) => <StatusBadge status={po.status} /> },
   {
     key: 'total',
