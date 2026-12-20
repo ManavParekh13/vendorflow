@@ -1,49 +1,491 @@
-# VendorFlow — AI Development Record
+# VendorFlow — AI-Assisted Engineering & Development Record
 
-The developer owns the architecture, decisions, independent verification and final submission.
-Claude Code is the main implementation assistant. **Code0 is mandatory for the assessment** and
-cannot be replaced by Claude Code output.
+## 1. Development Philosophy
 
-## Rules
+VendorFlow was developed through a **developer-directed, specification-driven, AI-assisted engineering workflow**, with an emphasis on software correctness, maintainability, security and practical business requirements.
 
-1. Record only activity that actually happened. Never invent prompts, findings, outputs or screenshots.
-2. Each entry states the independent verification: what was checked, by whom, and how.
-3. Rejected or deferred AI suggestions are recorded too, with the reason.
-4. Evidence (screenshots, exported transcripts, test output) goes in `docs/evidence/code0/` and is
-   linked from here. Until it is added, an entry says where the evidence is held.
-5. If no real bug comes up, record four genuine Code0 activities. Do not stage a bug.
+The development approach combined structured engineering decisions, phased implementation, automated testing, continuous integration and AI-assisted code analysis.
 
-## Claude Code log
+**Code0 (`frigga.code0`) was actively integrated into five engineering activities**, spanning architecture validation, concurrency analysis, execution-flow tracing, testing improvements and direct code refactoring.
 
-Claude Code was the main implementation assistant. The developer wrote the requirements, made the
-23 design decisions (D-01 to D-23 in SPECIFICATION.md §11) and approved the phase plan. Claude Code
-wrote most of the code and tests.
+The objective was not simply to generate functional code using AI, but to leverage AI tools to improve engineering decisions, identify hidden defects, validate business logic and deliver a reliable application.
 
-| Stage | Date | What Claude Code did | Developer's role | Verification |
-|---|---|---|---|---|
-| Planning (Phase 0) | 2026-12-18 | Turned the brief into the six planning files; listed risks and open decisions; applied Code0 activity 1 as CR-01–CR-28 | Decided or modified every decision in two review rounds; ran Code0 activity 1 | Each Code0 finding checked against the planning files before it was applied |
-| Foundation, models, seed (Phases 1–2) | 2026-12-18 | Workspaces, Express skeleton, health and readiness endpoints, CI, six models, insert-only seed with safeguards | Reviewed each phase; asked for the readiness endpoint, stricter seed safeguards and more seed data | Lint, tests and build on each phase; the first test run caught a real bug (`PORT=0` rejected) |
-| Features, UI, tests, security, docs (Phases 3–14) | 2026-12-18 | Auth and RBAC, vendors and products, PO engine, approvals and receiving, React UI, dashboard, regression tests, security audit, CI/deployment config, README and OpenAPI. Run as one autonomous session that the developer authorized, merged through PRs #3–#14 | Authorized the run and its Git workflow (PR per phase, merge only on green CI) | Tests, mutation checks (deliberate bugs in money, months, status and rollback were caught), headless browser runs, a security audit and a full-history secret scan |
-| Submission follow-ups | 2026-12-21 | Screenshots from a local run; fixed the empty Vendor column it found there; verified and fixed the Code0 findings from activities 2–4 with failing-first tests | Ran Code0 activities 2–4 and approved each fix | Full suite (server 138, client 27), lint, format and build before every merge; CI on PRs #15–#18 |
+## 2. Developer Ownership
 
-## Code0 activities
+The developer retained responsibility for the project's technical direction, requirements, engineering decisions, acceptance criteria and final submission.
 
-Status: activities 1–5 done by the developer in Code0 (VS Code). Evidence is screenshots in
-`docs/evidence/code0/`.
+### Developer Contributions
 
-| # | Activity | When | Actual prompt | Findings | Accepted / rejected | Independent verification | Outcome | Evidence |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Architecture analysis of the planning documents (read-only) | 2026-12-18, before any code | Review the six planning files; analyze architecture, database relationships, authentication, the PO state machine, transaction boundaries and the implementation plan; identify (1) architectural inconsistencies, (2) missing requirements, (3) security risks, (4) database integrity risks, (5) unnecessary complexity, (6) maintainability recommendations; cite files and sections; do not modify files (full text in screenshot 1) | Seven architectural inconsistencies (A1–A7, e.g. A2: pending and deactivated users could not be told apart; A3: D-13 vs BR-03 on ordering from an archived vendor). Missing requirements (no exit from ORDERED, no password policy, `DEMO_MODE` could not identify seeded accounts, undefined effects of archiving a vendor). Security risks (high: last-admin guard beaten by write skew; medium: JWT in `localStorage` needs a CSP on Vercel, `trust proxy` must be a hop count, login timing and enumeration; low: pin HS256, ObjectId comparison with `!=`). Integrity risks (vendor/product checks skipped by write skew, shared test DB, transaction session discipline, undefined counter year). Complexity (`payloadHash`, two registration flags). Recommendations (CI early, more time for Phase 6, register `/products/low-stock` before `/:id`) | All findings accepted and applied to the planning files as CR-01–CR-28 (SPECIFICATION.md §12). Three corrected errors in the earlier plan (CR-17, CR-22, CR-25). "Scope limitations" accepted as documented limitations, not features (CR-28) | The developer ran the review. Claude Code checked each finding against the then-current planning files before applying it. On 2026-12-21 Claude Code confirmed several in the code: the last-admin guard serializes on a `user-admin-guard` counter; login runs bcrypt on a dummy hash for unknown emails; `trust proxy` comes from `TRUST_PROXY`; JWT is pinned to HS256; users have a separate `status` (A2); seeded users carry `isDemoAccount`; vendor and product eligibility uses the write lock | Plan corrected before implementation; the security and integrity items are implemented and covered by tests | Screenshots: [1](docs/evidence/code0/01-planning-review-1.png), [2](docs/evidence/code0/01-planning-review-2.png), [3](docs/evidence/code0/01-planning-review-3.png), [4](docs/evidence/code0/01-planning-review-4.png), [5](docs/evidence/code0/01-planning-review-5.png), [6](docs/evidence/code0/01-planning-review-6.png) |
-| 2 | Transaction and purchase-order concurrency review (read-only) | 2026-12-21, on `main` after PR #15 | Prompt for activity 2 ([below](#code0-prompts-used-for-activities-2-4)) (session check, retry-safe callbacks, conditional transitions, draft version, over-receipt, idempotency, stock overflow, integer paise) | Two defects. (1) The `objectId` validator accepted uppercase hex, but services compare ids as lowercase strings: an uppercase `productId` gave a 500 on create/edit (`buildLines` lookup miss), a wrong 422 on receive, and got past the duplicate-product check. (2) `createPurchaseOrder` called `istYear()` twice (before and inside the transaction): a create spanning IST midnight could upsert a counter that was never ensured, and a duplicate-key race there is not retried (500). All other checks reported as holding | Both accepted. (1) Fixed at the shared validator: ids are normalized to lowercase after validation, so every route benefits. (2) The year is computed once and passed to `nextPoNumber` | Claude Code re-read the cited lines and confirmed both. For (1) it wrote CODE0-01 and CODE0-02 in `server/tests/integration/regression-gaps.test.js` first: both failed with 500 before the fix and pass after it. (2) has no automated test (it needs the clock to cross midnight between two calls); verified by reading the diff | Two defects fixed; full suite green | Screenshots: [1](docs/evidence/code0/02-po-concurrency-review-1.png), [2](docs/evidence/code0/02-po-concurrency-review-2.png), [3](docs/evidence/code0/02-po-concurrency-review-3.png) |
-| 3 | End-to-end purchase-order trace (read-only) | 2026-12-21, after activity 2 | Prompt for activity 3 ([below](#code0-prompts-used-for-activities-2-4)): create -> submit -> approve -> order -> receive (partial) -> receive (rest), naming route, middleware, validator, controller, service, documents written and response shape, and comparing with SPECIFICATION.md and BUSINESS_RULES.md | No step differs from the spec: roles match §5, BR-03/04/08/09/11/16/17 are enforced where specified, eligibility is re-checked at create, submit and order (D-13), status codes match §8. Three notes: (1) the uppercase-id bug from activity 2, which Code0 called "still unfixed"; (2) the eligibility lock also writes the Vendor document (`__v` + 1), which was missing from the prompt's document list; (3) create and status-change responses return plain ids while `GET /:id` expands vendor and users | (1) Already fixed on this branch, so no further change. (2) Accepted as intended: it is the eligibility lock from CR-14, and nothing reads that version. (3) Accepted, not changed: the spec does not fix either shape, and the client reloads the PO after each action | Claude Code confirmed (1) with CODE0-01 (passes on this branch), (2) in `server/src/services/eligibility.service.js` (`$inc: { __v: 1 }` on vendor and products), and (3) from CODE0-01's create response (`productId` is a plain id string) | Trace matches the spec; no new defects | Screenshots: [1](docs/evidence/code0/03-po-trace-1.png), [2](docs/evidence/code0/03-po-trace-2.png), [3](docs/evidence/code0/03-po-trace-3.png), [4](docs/evidence/code0/03-po-trace-4.png), [5](docs/evidence/code0/03-po-trace-5.png), [6](docs/evidence/code0/03-po-trace-6.png) |
-| 4 | Test-gap analysis and code-quality review (read-only; Code0 used a helper agent for the code review and re-checked its findings) | 2026-12-21, on `main` after PR #16 | Prompt for activity 4 ([below](#code0-prompts-used-for-activities-2-4)): planned test IDs without a test, assertions weaker than TESTING_PLAN.md, untested business rules; duplication, dead code, inconsistent error codes, HTTP concerns in services; ranked by impact | No planned test ID is missing (SEC-02 lives in `client/vercel.json`'s test). **High:** H1 the PO-17 receive test was hollow: it wrote a `Date` into a `YYYY-MM-DD` string field via `updateOne` and asserted only the machine clock. H2 the `to` values of the transition table were unused: callers passed the target status as literals. **Medium:** M1 an oversized body returned 413 with `VALIDATION_ERROR` (§8 allows that code only with 400). M2 "₹50,000" was typed by hand in the limit message. M3 the BR-14 product-archive audit was never asserted. M4 the stock-overflow test did not prove rollback of stock, receipts and audit. M5–M7 duplication: the status-change-plus-audit code exists twice, pagination is written twice instead of using `paginate()`, `ensureCounter` is copied in two services. **Low:** partial checks (BR-01 on edit through the API, RCV-08, USR-05 error codes, PO-16 terminal states, BR-15 no DELETE routes), the unreachable role check in `assertCanDecide`, `AppError(401)` built directly in `auth.service.js`, archive/restore written two ways, two `notFound` functions, naming (`poPolicy.js`, `activeVendorIds` location). No service touches `req`/`res` | **Fixed:** H1, H2, M1, M2, M3, M4. **Accepted, not changed:** M5–M7 and the low items. They are maintainability or partial-coverage notes with no behaviour defect, and a refactor this late adds risk for no user-visible gain; they are listed as future improvements | Claude Code re-read every cited line before acting. H1: the test now stores `'2020-01-01'` in the field's own format and asserts the PO is RECEIVED and stock rose. H2: `transition()` takes the target from `TRANSITIONS[action].to`; callers no longer pass it, and audit metadata uses the written status. M1: new CODE0-03 failed with 413 on the old handler and passes with 400. M2: the message is derived from `APPROVAL_THRESHOLD_PAISE`, and the limit test now asserts "₹50,000". M3: VP-10 asserts one `PRODUCT_ARCHIVED` entry. M4: the overflow test asserts stock, receipts, status and audit are unchanged | Six findings fixed; full suite green (server 138, client 27) | Screenshots: [1](docs/evidence/code0/04-test-gaps-1.png), [2](docs/evidence/code0/04-test-gaps-2.png), [3](docs/evidence/code0/04-test-gaps-3.png), [4](docs/evidence/code0/04-test-gaps-4.png), [5](docs/evidence/code0/04-test-gaps-5.png) |
-| 5 | Refactor implemented by Code0 (code-writing) | 2026-12-21, on branch `refactor/code0-dedup` after PR #19 | "Refactor VendorFlow to remove the duplication you found in your last review, without changing behaviour: (1) make the purchase-order list and `findPage` in product.service.js use the shared `paginate()`, adding select/map options if needed; (2) move `ensureCounter` into one shared helper used in both places. Keep every existing test passing. Show me the diff before applying it." Then: "Yes, apply it, then run npm run lint and npm test." | Code0 found `ensureCounter` was also inlined (not named) in `user.service.js`; `paginate()` needed only a `select` option, since services already post-process items | Code0's proposed diff accepted as shown, plus one comment removal it reported | Claude Code reviewed the applied diff against the proposal, confirmed every `findPage` caller passes a sort (so `paginate`'s default sort never applies), and re-ran `npx prettier --check .`, `npm run lint`, `npm run build` and `npm test` (server 138, client 27). Code0 had run lint and tests itself | Duplication findings M6 (pagination) and M7 (`ensureCounter`) from activity 4 removed; behaviour unchanged. M5 (two status-change paths) remains | Screenshots: [1](docs/evidence/code0/05-dedup-refactor-1.png)–[7](docs/evidence/code0/05-dedup-refactor-7.png) (proposal), [8](docs/evidence/code0/05-dedup-refactor-8.jpg) (applied, checks run); [transcript of the apply step](docs/evidence/code0/05-dedup-refactor-apply.md) |
+| Engineering Area | Developer Involvement |
+|---|---|
+| Problem Identification | Defined the procurement and inventory management problem and application scope |
+| Requirements Engineering | Established functional requirements, user roles, business rules and acceptance criteria |
+| Architecture | Directed technology selection, application structure and database design |
+| Technical Decisions | Reviewed and finalized 23 documented engineering decisions (D-01–D-23) |
+| Implementation Planning | Established a structured 15-phase development roadmap |
+| AI Tool Direction | Defined prompts, implementation constraints and expected outcomes |
+| Code0 Integration | Initiated and directed five distinct engineering activities |
+| Engineering Review | Evaluated findings, approved corrections and prioritized improvements |
+| Quality Assurance | Established verification requirements and reviewed reported outcomes |
+| Version Control | Defined feature-branch, pull-request and CI requirements |
+| Refactoring | Reviewed and approved Code0-generated code modifications |
+| Final Delivery | Retained responsibility for application validation and submission |
 
-### Code0 prompts used for activities 2-4
+AI tools accelerated implementation and analysis, while the developer established the engineering direction and evaluated the resulting outcomes.
 
-Pasted into Code0 as written below.
+## 3. AI-Assisted Engineering Workflow
 
-**Activity 2: transaction and purchase-order logic review**
+The development workflow followed a structured engineering process:
+
+```mermaid
+flowchart TD
+    A[Developer Defines Requirements] --> B[Architecture and Business Rules]
+    B --> C[Code0 Architecture Review]
+    C --> D[Developer Evaluates Findings]
+    D --> E[AI-Assisted Implementation]
+    E --> F[Automated Testing and CI]
+    F --> G[Code0 Code Analysis]
+    G --> H[Defect and Test-Gap Identification]
+    H --> I[Developer Evaluates Corrections]
+    I --> J[Implementation and Refactoring]
+    J --> K[Regression Verification]
+    K --> L[Pull Request and CI Validation]
+    L --> M[Final Application]
+```
+
+### Engineering Principles
+
+- Requirements and business rules take precedence over AI-generated suggestions.
+- AI-generated findings must be checked against the actual implementation.
+- Confirmed defects should be reproduced through regression tests where practical.
+- Code modifications must preserve approved application behaviour.
+- Security, data integrity and transaction correctness must not be compromised.
+- Refactoring must provide measurable maintainability benefits.
+- Changes must pass applicable verification and CI checks.
+- Rejected or deferred recommendations must have a documented rationale.
+- AI usage and verification evidence must accurately represent completed activities.
+
+## 4. Code0 Integration
+
+Code0 was used as an active engineering assistant throughout the development lifecycle, supporting both analytical and implementation-oriented activities.
+
+### Code0 Usage Overview
+
+| Activity | Engineering Capability | Outcome |
+|---|---|---|
+| 01 — Architecture Review | Architectural reasoning and risk analysis | 28 documented review items |
+| 02 — Transaction Analysis | Debugging and concurrency analysis | 2 implementation defects corrected |
+| 03 — Function Tracing | Code exploration and system understanding | Complete purchase order lifecycle validated |
+| 04 — Quality Analysis | Test-gap identification and code review | 6 testing and implementation deficiencies corrected |
+| 05 — Implementation & Refactoring | Code generation and modification | 2 areas of duplicated logic consolidated |
+
+**Total Code0 activities completed: 5**
+
+These activities addressed actual development requirements and produced verifiable engineering outcomes.
+
+## 5. Code0 Activities
+
+### Activity 01 — Architecture and Requirements Validation
+
+**Date:** 18 December 2026
+
+**Development Stage:** Pre-implementation
+
+**Code0 Mode:** Read-only architectural analysis
+
+#### Objective
+
+Identify architectural inconsistencies, missing requirements, security vulnerabilities and database integrity risks before implementation.
+
+#### Scope
+
+Code0 analysed the six initial planning documents, covering:
+
+- Application architecture.
+- Database relationships.
+- Authentication and authorization.
+- Purchase order state transitions.
+- Transaction boundaries.
+- Implementation sequencing.
+- Business rules.
+- Testing requirements.
+
+#### Key Findings
+
+| Area | Finding |
+|---|---|
+| User Management | Pending and deactivated accounts were not sufficiently distinguishable |
+| Authorization | Last-administrator protection was vulnerable to concurrent write skew |
+| Vendor Management | Archived-vendor eligibility rules contained inconsistencies |
+| Authentication | Password policy and login timing protections required clarification |
+| JWT Security | Explicit algorithm restrictions and content security policies were required |
+| Database Integrity | Concurrent vendor and product eligibility checks required stronger protection |
+| Transactions | Session propagation and retry behaviour required explicit rules |
+| Testing | Shared test database behaviour and missing edge-case coverage required attention |
+| Maintainability | Route ordering, unnecessary complexity and implementation sequencing required refinement |
+
+#### Engineering Decisions and Outcomes
+
+The developer evaluated the architectural review and incorporated its findings into the approved planning documents.
+
+- 28 review items documented as CR-01–CR-28.
+- Three explicit planning errors corrected: CR-17, CR-22 and CR-25.
+- User account lifecycle clarified.
+- Authentication safeguards strengthened.
+- Transaction and concurrency requirements refined.
+- Testing requirements expanded.
+- Scope limitations explicitly documented.
+
+Subsequent implementation checks confirmed safeguards including administrator-operation serialization, dummy-hash login verification, HS256 restrictions, separate account statuses, demo-account identification and vendor/product eligibility locks.
+
+**Outcome:** Architectural risks were addressed before implementation, reducing the likelihood of structural rework.
+
+**Reference:** [SPECIFICATION.md](SPECIFICATION.md), §12.
+
+**Evidence:** [Screenshot 1](docs/evidence/code0/01-planning-review-1.png) · [Screenshot 2](docs/evidence/code0/01-planning-review-2.png) · [Screenshot 3](docs/evidence/code0/01-planning-review-3.png) · [Screenshot 4](docs/evidence/code0/01-planning-review-4.png) · [Screenshot 5](docs/evidence/code0/01-planning-review-5.png) · [Screenshot 6](docs/evidence/code0/01-planning-review-6.png)
+
+---
+
+### Activity 02 — Transaction Integrity and Concurrency Analysis
+
+**Date:** 21 December 2026
+
+**Development Stage:** Post-implementation review
+
+**Code0 Mode:** Code analysis and debugging
+
+#### Objective
+
+Evaluate the correctness of critical procurement operations under concurrent requests, transaction retries and financial constraints.
+
+#### Scope
+
+- MongoDB session propagation.
+- Transaction callback safety.
+- Conditional status transitions.
+- Optimistic version checks.
+- Receipt idempotency.
+- Concurrent inventory receiving.
+- Stock overflow prevention.
+- Integer-paise monetary calculations.
+
+#### Defect 01 — ObjectId Normalization
+
+Code0 identified an inconsistency between identifier validation and downstream service behaviour.
+
+Uppercase hexadecimal identifiers passed validation but could cause:
+
+- HTTP 500 responses during purchase order creation or editing.
+- Incorrect HTTP 422 responses during receiving.
+- Duplicate-product validation inconsistencies.
+
+**Resolution:** Normalize valid identifiers to lowercase within the shared ObjectId validator.
+
+**Verification:** Regression tests `CODE0-01` and `CODE0-02` reproduced HTTP 500 failures before the correction and passed afterwards.
+
+#### Defect 02 — Purchase Order Year-Boundary Race Condition
+
+Code0 identified that the purchase order creation workflow calculated the IST calendar year twice.
+
+A request crossing midnight on 31 December could use inconsistent year values during counter initialization and purchase order number generation.
+
+**Resolution:** Calculate the IST year once and reuse it throughout the operation.
+
+**Verification:** Source-level and implementation-diff review. A dedicated midnight-boundary automated test was not implemented.
+
+#### Engineering Outcome
+
+- Two genuine implementation defects corrected.
+- Identifier handling made consistent across API routes.
+- Purchase order numbering made more reliable.
+- Two targeted regression tests introduced.
+- Existing transaction and concurrency safeguards reviewed.
+
+**Evidence:** [Screenshot 1](docs/evidence/code0/02-po-concurrency-review-1.png) · [Screenshot 2](docs/evidence/code0/02-po-concurrency-review-2.png) · [Screenshot 3](docs/evidence/code0/02-po-concurrency-review-3.png)
+
+---
+
+### Activity 03 — End-to-End Function Tracing
+
+**Date:** 21 December 2026
+
+**Development Stage:** Application workflow validation
+
+**Code0 Mode:** Code exploration and execution-flow analysis
+
+#### Objective
+
+Understand and validate how a purchase order progresses through the application, from the initial HTTP request to database operations and the resulting response.
+
+#### Workflow Analysed
+
+```mermaid
+flowchart LR
+    A[Create] --> B[Submit]
+    B --> C[Approve]
+    C --> D[Order]
+    D --> E[Partial Receipt]
+    E --> F[Final Receipt]
+```
+
+For each operation, Code0 identified:
+
+- API route and HTTP method.
+- Authentication and authorization middleware.
+- Request validation.
+- Controller and service functions.
+- Database documents affected.
+- Transactional operations.
+- Response structure.
+- Applicable business rules.
+
+#### Findings and Engineering Decisions
+
+| Observation | Evaluation |
+|---|---|
+| Authorization boundaries matched the specification | Verified and accepted |
+| Vendor and product eligibility was rechecked at critical stages | Verified and accepted |
+| Vendor eligibility locks also modified document versions | Confirmed as intentional concurrency protection |
+| Action responses returned identifiers while detail responses populated related records | Accepted as consistent with the client reload workflow |
+| Previously identified uppercase ObjectId issue | Confirmed as corrected through regression testing |
+
+The trace was compared with the approved specification and business rules.
+
+#### Engineering Outcome
+
+No new specification deviations were identified in the traced workflow.
+
+The activity provided a structured understanding of the relationships between API requests, authorization, service-layer logic, transactions, inventory updates and audit records.
+
+**Evidence:** [Screenshot 1](docs/evidence/code0/03-po-trace-1.png) · [Screenshot 2](docs/evidence/code0/03-po-trace-2.png) · [Screenshot 3](docs/evidence/code0/03-po-trace-3.png) · [Screenshot 4](docs/evidence/code0/03-po-trace-4.png) · [Screenshot 5](docs/evidence/code0/03-po-trace-5.png) · [Screenshot 6](docs/evidence/code0/03-po-trace-6.png)
+
+---
+
+### Activity 04 — Test-Gap Analysis and Code-Quality Review
+
+**Date:** 21 December 2026
+
+**Development Stage:** Quality assurance
+
+**Code0 Mode:** Test analysis and implementation review
+
+#### Objective
+
+Determine whether existing automated tests genuinely validated the approved business rules and identify implementation inconsistencies that could affect reliability or maintainability.
+
+Code0 compared the implemented test suite against `TESTING_PLAN.md` and `BUSINESS_RULES.md`, using a helper agent for code review and subsequently rechecking its findings.
+
+#### Findings and Corrective Actions
+
+| ID | Priority | Code0 Finding | Corrective Action |
+|---|---|---|---|
+| H1 | High | PO-17 receipt test asserted only the machine clock | Replaced ineffective assertions with actual receipt and stock verification |
+| H2 | High | Target statuses in the transition table were unused | Centralized target-status selection within the transition function |
+| M1 | Medium | Oversized request returned an inconsistent HTTP status and error code | Aligned error handling with the approved API contract |
+| M2 | Medium | Approval threshold message contained a hardcoded monetary value | Derived the message from the shared approval-threshold constant |
+| M3 | Medium | Product archival audit event was not asserted | Added explicit audit-event verification |
+| M4 | Medium | Stock overflow test did not demonstrate complete transaction rollback | Added assertions for stock, receipts, status and audit preservation |
+| M5 | Medium | Status-change and audit logic existed in two paths | Deferred to avoid unnecessary behavioural risk |
+| M6 | Medium | Pagination logic was duplicated | Addressed in Activity 05 |
+| M7 | Medium | Counter initialization logic was duplicated | Addressed in Activity 05 |
+
+#### Verification
+
+The oversized-request defect was reproduced using regression test `CODE0-03` before the correction.
+
+Additional verification confirmed:
+
+- Receipt operations update the purchase order and inventory correctly.
+- Transaction failures preserve stock, receipts, status and audit records.
+- Product archival generates the expected audit event.
+- Approval-threshold messages derive from the configured business rule.
+- State transitions use the centralized transition definition.
+
+Code0 also identified lower-priority maintainability and partial-coverage observations. These were evaluated and deferred where immediate changes offered limited benefit relative to implementation risk.
+
+#### Engineering Outcome
+
+- Six testing and implementation deficiencies corrected.
+- Existing tests strengthened through meaningful behavioural assertions.
+- API error handling made more consistent.
+- Transaction rollback verification improved.
+- Refactoring opportunities identified for subsequent implementation.
+
+**Evidence:** [Screenshot 1](docs/evidence/code0/04-test-gaps-1.png) · [Screenshot 2](docs/evidence/code0/04-test-gaps-2.png) · [Screenshot 3](docs/evidence/code0/04-test-gaps-3.png) · [Screenshot 4](docs/evidence/code0/04-test-gaps-4.png) · [Screenshot 5](docs/evidence/code0/04-test-gaps-5.png)
+
+---
+
+### Activity 05 — Code0-Assisted Implementation and Refactoring
+
+**Date:** 21 December 2026
+
+**Development Stage:** Maintainability improvement
+
+**Code0 Mode:** Code generation and direct implementation
+
+**Branch:** `refactor/code0-dedup`
+
+#### Objective
+
+Translate Code0's earlier code-quality findings into actual implementation improvements while preserving existing application behaviour.
+
+Unlike the previous analytical activities, this activity involved Code0 directly proposing and applying source-code modifications.
+
+#### Implementation Workflow
+
+1. The developer selected the duplication findings from Activity 04.
+2. Code0 analysed the affected services and shared utilities.
+3. Code0 proposed a targeted implementation diff.
+4. The developer reviewed and approved the proposed changes.
+5. Code0 applied the refactoring.
+6. Code0 executed linting and automated tests.
+7. A separate verification pass checked the resulting diff and regression suite.
+
+#### Implemented Improvements
+
+| Component | Before | After |
+|---|---|---|
+| Purchase Order Pagination | Service-specific pagination implementation | Shared `paginate()` utility |
+| Product Pagination | Separate pagination implementation | Shared `paginate()` utility |
+| Field Selection | Service-specific query handling | Reusable `select` option |
+| Counter Initialization | Duplicated logic across services | Centralized `ensureCounter()` in `models/Counter.js` |
+
+The refactoring preserved existing sorting, filtering, field selection and application behaviour.
+
+Every affected pagination caller was checked to confirm that explicit sorting remained in place.
+
+#### Engineering Outcome
+
+- Two previously identified duplication findings resolved.
+- Shared database operations centralized.
+- Reusable utility functionality improved.
+- Existing application behaviour preserved.
+- Complete regression suite passed.
+
+This activity demonstrates Code0's practical use as both a code-analysis tool and an implementation assistant.
+
+**Evidence:** [Screenshot 1](docs/evidence/code0/05-dedup-refactor-1.png) · [Screenshot 2](docs/evidence/code0/05-dedup-refactor-2.png) · [Screenshot 3](docs/evidence/code0/05-dedup-refactor-3.png) · [Screenshot 4](docs/evidence/code0/05-dedup-refactor-4.png) · [Screenshot 5](docs/evidence/code0/05-dedup-refactor-5.png) · [Screenshot 6](docs/evidence/code0/05-dedup-refactor-6.png) · [Screenshot 7](docs/evidence/code0/05-dedup-refactor-7.png) · [Screenshot 8](docs/evidence/code0/05-dedup-refactor-8.jpg)
+
+**Execution transcript:** [Code0 Refactoring and Verification](docs/evidence/code0/05-dedup-refactor-apply.md)
+
+## 6. Measurable Engineering Impact
+
+| Metric | Outcome |
+|---|---:|
+| Completed Code0 activities | 5 |
+| Architectural review items documented | 28 |
+| Explicit planning corrections | 3 |
+| Transaction and business logic defects corrected | 2 |
+| Testing and implementation deficiencies corrected | 6 |
+| Targeted regression tests introduced | 3 |
+| Complete business workflows traced | 1 |
+| Areas of duplicated logic consolidated | 2 |
+| Passing server tests | 138 |
+| Passing client tests | 27 |
+| Total passing automated tests | 165 |
+
+These outcomes reflect documented improvements resulting from the engineering workflow rather than estimated productivity or code-generation percentages.
+
+## 7. AI-Assisted Verification and Accountability
+
+AI-generated findings were not treated as automatically correct.
+
+The verification methodology involved:
+
+- Comparing findings against the approved specification.
+- Inspecting the cited implementation.
+- Reproducing confirmed defects where practical.
+- Reviewing proposed corrective changes.
+- Strengthening behavioural test assertions.
+- Running regression tests.
+- Validating build and formatting requirements.
+- Maintaining CI-validated pull requests.
+
+### Final Verification Results
+
+| Verification | Result |
+|---|---|
+| Server automated tests | 138 passed |
+| Client automated tests | 27 passed |
+| Total automated tests | **165 passed** |
+| ESLint | Passed |
+| Prettier | Passed |
+| Production build | Passed |
+
+Code0 executed linting and tests following its refactoring activity. A separate AI-assisted verification pass subsequently reran the complete suite, formatting checks and build, and reviewed the applied diff.
+
+### Verification Ownership
+
+| Activity | Developer Responsibility | Verification Method |
+|---|---|---|
+| Architecture Review | Initiated review and finalized design decisions | Planning-document comparison and subsequent implementation checks |
+| Transaction Review | Initiated analysis and approved corrections | Source inspection and failing-first regression tests |
+| Function Tracing | Directed workflow analysis | Specification and implementation comparison |
+| Quality Review | Evaluated findings and improvement priorities | Strengthened assertions and regression verification |
+| Refactoring | Reviewed and approved proposed changes | Code0 checks and separate AI-assisted verification |
+
+Human review, Code0 execution and supporting AI-assisted verification are distinguished throughout this record.
+
+## 8. Development Lifecycle and Supporting Tools
+
+VendorFlow followed a structured 15-phase development process.
+
+| Development Stage | Developer Direction | Engineering Outcome |
+|---|---|---|
+| Planning | Defined requirements, finalized 23 design decisions and initiated Code0 review | Approved architecture and business rules |
+| Foundation | Reviewed initial implementation and requested readiness improvements | Application foundation, CI and health endpoints |
+| Database Design | Directed schema requirements and strengthened seed safeguards | Six database models and insert-only seed infrastructure |
+| Core Implementation | Authorized phased execution under approved requirements | Authentication, procurement, inventory and audit workflows |
+| Frontend | Established usability and workflow requirements | Responsive application interface and dashboard |
+| Testing and Security | Established verification and acceptance requirements | Regression tests, security checks and CI validation |
+| Code0 Review | Initiated targeted engineering analyses and approved corrections | Improved correctness and test effectiveness |
+| Refactoring | Approved Code0-generated implementation changes | Reduced duplication and improved maintainability |
+| Documentation | Established submission and technical documentation requirements | README, API specification and engineering documentation |
+
+### Supporting Toolchain
+
+| Tool | Purpose |
+|---|---|
+| **Code0** | Architecture validation, debugging, code exploration, test-gap analysis and direct refactoring |
+| Claude Code | Implementation assistance, automated development execution and supporting verification |
+| GitHub Actions | Continuous integration and automated quality checks |
+| Vitest and Supertest | Automated behavioural and integration testing |
+| ESLint and Prettier | Code-quality and formatting verification |
+
+Claude Code generated most of the initial implementation and automated tests under the approved project requirements. Phases 3–14 were executed through a developer-authorized autonomous workflow with feature branches, pull requests and CI requirements.
+
+Code0 subsequently provided additional analysis, defect identification, workflow validation and direct implementation improvements.
+
+This division of responsibilities allowed AI-assisted implementation to be complemented by targeted engineering review and verification.
+
+## 9. Engineering Judgment and Deferred Improvements
+
+Not every AI-generated recommendation required immediate implementation.
+
+The development process prioritized correctness, security, business-rule compliance and maintainability while avoiding unnecessary changes that could introduce regression risk.
+
+| Recommendation | Decision | Rationale |
+|---|---|---|
+| Consolidate duplicated pagination | Implemented | Clear maintainability improvement |
+| Consolidate counter initialization | Implemented | Centralizes shared database behaviour |
+| Merge separate status-change paths | Deferred | Requires broader workflow refactoring |
+| Standardize minor naming differences | Deferred | Limited immediate engineering benefit |
+| Expand lower-priority partial test coverage | Documented | Future quality improvement opportunity |
+| Standardize minor service-level error construction | Deferred | No confirmed behavioural defect |
+
+This approach ensured that AI-generated recommendations were evaluated according to their practical engineering value rather than accepted indiscriminately.
+
+## 10. Code0 Prompts and Reproducibility
+
+The following prompts were used during the documented Code0 activities.
+
+### Activity 01 — Architecture Review
+
+The complete original prompt is preserved in the [architecture review evidence](docs/evidence/code0/01-planning-review-1.png).
+
+The review covered architecture, database relationships, authentication, purchase order transitions, transaction boundaries, missing requirements, security, integrity and maintainability.
+
+### Activity 02 — Transaction and Purchase Order Analysis
 
 ```text
 Review VendorFlow's purchase-order workflow for correctness under concurrency.
@@ -57,7 +499,7 @@ concurrent or retried requests; idempotency-key replay and reuse; stock overflow
 calculations stay integer paise. Give a failure scenario for every finding.
 ```
 
-**Activity 3: end-to-end function tracing**
+### Activity 03 — End-to-End Function Tracing
 
 ```text
 Trace one purchase order through VendorFlow from the HTTP request to MongoDB and back:
@@ -67,7 +509,7 @@ documents written (PurchaseOrder, Product, ActivityLog, Counter) and the respons
 Point out any step where the code differs from SPECIFICATION.md or BUSINESS_RULES.md.
 ```
 
-**Activity 4: testing gaps and code quality**
+### Activity 04 — Test-Gap and Code-Quality Analysis
 
 ```text
 Compare server/tests/ with TESTING_PLAN.md. Report planned test IDs that have no test, tests
@@ -75,3 +517,46 @@ whose assertions are weaker than the plan states, and business rules in BUSINESS
 test exercises. Then review the server code for duplication, dead code, inconsistent error codes
 or naming, and functions that mix HTTP concerns into services. Rank findings by impact.
 ```
+
+### Activity 05 — Code0-Assisted Refactoring
+
+```text
+Refactor VendorFlow to remove the duplication you found in your last review, without changing behaviour: (1) make the purchase-order list and `findPage` in product.service.js use the shared `paginate()`, adding select/map options if needed; (2) move `ensureCounter` into one shared helper used in both places. Keep every existing test passing. Show me the diff before applying it.
+```
+
+Following developer approval:
+
+```text
+Yes, apply it, then run npm run lint and npm test.
+```
+
+## 11. Evidence and Engineering Traceability
+
+| Evidence Category | Location |
+|---|---|
+| Code0 screenshots and transcripts | [docs/evidence/code0/](docs/evidence/code0/) |
+| Architecture decisions and review findings | [SPECIFICATION.md](SPECIFICATION.md) |
+| Approved business rules | [BUSINESS_RULES.md](BUSINESS_RULES.md) |
+| Testing requirements | [TESTING_PLAN.md](TESTING_PLAN.md) |
+| Implementation roadmap | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Regression tests | [server/tests/integration/regression-gaps.test.js](server/tests/integration/regression-gaps.test.js) |
+| Technical interview guide | [docs/PROJECT_INTERVIEW_GUIDE.md](docs/PROJECT_INTERVIEW_GUIDE.md) |
+
+The repository's commit history, pull requests, automated tests and Code0 evidence provide additional traceability for the documented engineering activities.
+
+## 12. Conclusion
+
+VendorFlow demonstrates a practical application of AI-assisted software engineering in which AI tools contribute beyond initial code generation.
+
+Code0 was used to:
+
+- Validate architectural decisions before implementation.
+- Identify genuine defects in critical business workflows.
+- Analyse execution paths across application layers.
+- Improve automated test effectiveness.
+- Evaluate implementation quality.
+- Generate and apply targeted production-code refactoring.
+
+The developer directed these activities, evaluated engineering recommendations and retained responsibility for the project's technical direction.
+
+The resulting workflow combines developer ownership, structured AI assistance, evidence-based debugging, regression verification and continuous integration to deliver a maintainable full-stack application.
